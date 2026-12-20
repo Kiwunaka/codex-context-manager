@@ -25,7 +25,7 @@ def action_label(item):
     if name == "apply_patch":
         return "Правка файла"
     for pattern, label in (
-        (r"\b(?:blocks\.py|codex_ccm\.blocks)\b", "Управление CCM"),
+        (r"\b(?:blocks\.py|codex_ccm\.blocks|ccm-blocks\.exe)\b", "Управление CCM"),
         (r"\b(?:web__run|search_query)\b", "Поиск в интернете"),
         (r"\b(?:view_image|emitImage)\b", "Просмотр изображения"),
         (r"\b(?:pytest|vitest|npm test|cargo test)\b", "Запуск тестов"),

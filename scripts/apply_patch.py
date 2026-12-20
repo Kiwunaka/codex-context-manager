@@ -17,7 +17,22 @@ def main():
     parser.add_argument(
         "--reverse", action="store_true", help="Undo the CCM source patch"
     )
+    parser.add_argument(
+        "--windows-installer",
+        action="store_true",
+        help="Use the packaged ccm-blocks.exe instead of Python in agent hints",
+    )
     args = parser.parse_args()
+    patch = PATCH.read_bytes()
+    if args.windows_installer:
+        patch = (
+            patch.replace(b"python -I -m codex_ccm.blocks", b"ccm-blocks.exe")
+            .replace(b"-I -m codex_ccm.blocks recall", b"ccm-blocks.exe recall")
+            .replace(
+                b'arguments.contains("codex_ccm.blocks recall")',
+                b'arguments.contains("ccm-blocks.exe recall") || arguments.contains("codex_ccm.blocks recall")',
+            )
+        )
     git = ["git", "-C", str(args.checkout.resolve())]
     if subprocess.check_output(git + ["rev-parse", "HEAD"], text=True).strip() != BASE:
         parser.error(f"Expected openai/codex {BASE} (rust-v0.178.0-alpha.5)")
@@ -26,9 +41,9 @@ def main():
     apply = git + ["apply", "--whitespace=error"]
     if args.reverse:
         apply.append("--reverse")
-    subprocess.run(apply + ["--check", str(PATCH)], check=True)
+    subprocess.run(apply + ["--check", "-"], input=patch, check=True)
     if not args.check:
-        subprocess.run(apply + [str(PATCH)], check=True)
+        subprocess.run(apply + ["-"], input=patch, check=True)
     print(
         "Patch verified"
         if args.check

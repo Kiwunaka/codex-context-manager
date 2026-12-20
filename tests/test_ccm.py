@@ -114,12 +114,7 @@ class SessionTest(unittest.TestCase):
         self.assertNotIn("private fixture", json.dumps(result))
 
     def test_packaged_control_invocations_count_towards_overhead(self):
-        self.assertEqual(
-            describe_call(
-                {
-                    "name": "exec_command",
-                    "arguments": "python -I -m codex_ccm.blocks plan",
-                }
-            ),
-            "ccm",
-        )
+        for cmd in ("python -I -m codex_ccm.blocks plan", "ccm-blocks.exe plan"):
+            self.assertEqual(
+                describe_call({"name": "exec_command", "arguments": cmd}), "ccm"
+            )

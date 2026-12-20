@@ -13,16 +13,28 @@ parser = argparse.ArgumentParser(
     description="Run isolated Codex app-server tests against a local provider."
 )
 parser.add_argument("binary", type=Path)
+parser.add_argument(
+    "--controller",
+    type=Path,
+    help="Packaged Windows controller to exercise instead of the local Python module",
+)
 cases = ["visibility", "limit250", "limit350", "excerpt", "focus", "retrieval"]
 parser.add_argument("--case", choices=cases)
 args = parser.parse_args()
 binary = args.binary.resolve(strict=True)
 if not __debug__:
     raise RuntimeError("Assertions must be enabled.")
+extra = []
+controller = [sys.executable, "-m", "codex_ccm.blocks"]
+if args.controller:
+    controller = [str(args.controller.resolve(strict=True))]
+    extra = ["--controller", controller[0]]
 if not args.case:
     for case in cases:
         print("Testing", case, flush=True)
-        sp.run([sys.executable, __file__, str(binary), "--case", case], check=True)
+        sp.run(
+            [sys.executable, __file__, str(binary), "--case", case, *extra], check=True
+        )
     print("All six engine checks passed.")
     sys.exit(0)
 os.chdir(Path(__file__).resolve().parents[1])
@@ -160,7 +172,7 @@ try:
     assert r["modelProvider"] == "fixture"
 
     def ctl(*args):
-        sp.run([sys.executable, "-m", "codex_ccm.blocks", *args], check=True)
+        sp.run([*controller, *args], check=True)
 
     if args.case == "visibility":
         items = []
@@ -220,7 +232,7 @@ try:
         check(4, [True, True, True])
         ctl("list")
         found = sp.check_output(
-            [sys.executable, "-m", "codex_ccm.blocks", "search", "unique_two"],
+            [*controller, "search", "unique_two"],
             text=True,
         ).strip()
         print("Search:", found)
@@ -374,6 +386,8 @@ try:
         print("sizes", [(k, len(v), len(first[k])) for k, v in samples.items()])
         assert first["preview"].endswith("строка 249, queue status 1026\n")
         assert first["preview"].startswith(body)
+        if args.controller:
+            assert "ccm-blocks.exe recall" in first["preview"]
         assert first["explicit"] == raw
         for key in ("failed", "error", "keep", "web"):
             assert first[key].endswith(samples[key].split("Output:\n")[1])
@@ -381,9 +395,7 @@ try:
         off = int(re.search("--offset ([0-9]+)", first["preview"])[1])
         fragment = sp.check_output(
             [
-                sys.executable,
-                "-m",
-                "codex_ccm.blocks",
+                *controller,
                 "recall",
                 "preview",
                 "--offset",
@@ -394,9 +406,9 @@ try:
         assert (
             json.loads(fragment.splitlines()[1]) == raw.encode()[off:].decode()[:1200]
         )
-        sp.run([sys.executable, "-m", "codex_ccm.blocks", "disable"], check=True)
+        sp.run([*controller, "disable"], check=True)
         assert check(6) == samples
-        sp.run([sys.executable, "-m", "codex_ccm.blocks", "enable"], check=True)
+        sp.run([*controller, "enable"], check=True)
         assert check(7) == samples
         print(
             "Stable prefix, opt-out, failed output, UTF8 byte offsets and unabridged recovery OK"
@@ -485,16 +497,14 @@ try:
         }
         assert "строка 64, queue status 841" in sp.check_output(
             [
-                sys.executable,
-                "-m",
-                "codex_ccm.blocks",
+                *controller,
                 "recall",
                 "phrase",
                 "строка 64,",
             ],
             encoding="utf-8",
         )
-        sp.run([sys.executable, "-m", "codex_ccm.blocks", "disable"], check=True)
+        sp.run([*controller, "disable"], check=True)
         assert check(6) == samples
         print(
             "Search terms, Cyrillic quotes, code identifiers, stable prefix, opt-out and recall OK"
@@ -569,7 +579,7 @@ try:
         (home / "ccm" / (tid + ".json")).write_text('["a"]')
         assert len(check(7, "Найди hiddenInvoice")) == 2
         (home / "ccm" / (tid + ".json")).write_text("[]")
-        sp.run([sys.executable, "-m", "codex_ccm.blocks", "disable"], check=True)
+        sp.run([*controller, "disable"], check=True)
         assert len(check(8, "Найди hiddenInvoice")) == 2
         print("Stable prefix, exact Cyrillic match, dedup and opt-out OK")
 finally:

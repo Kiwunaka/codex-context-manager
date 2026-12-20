@@ -50,7 +50,7 @@ def describe_call(x):
     name = x.get("name", "")
     args = x.get("input") or x.get("arguments") or ""
     if re.search(
-        r"\b(?:blocks\.py|codex_ccm\.blocks)\s+(plan|list|hide|retire|preview|restore|recall|search|stats)\b",
+        r"\b(?:blocks\.py|codex_ccm\.blocks|ccm-blocks\.exe)\s+(plan|list|hide|retire|preview|restore|recall|search|stats)\b",
         args,
     ):
         return "ccm"
@@ -158,7 +158,9 @@ def calculate(path, home=None, *, include_limits=False):
             cats["calls"] += tokens(t)
             if group == "ccm" and len(t) < 1100:
                 handling.add(key)
-                if re.search(r"\b(?:blocks\.py|codex_ccm\.blocks)\s+recall\b", t):
+                if re.search(
+                    r"\b(?:blocks\.py|codex_ccm\.blocks|ccm-blocks\.exe)\s+recall\b", t
+                ):
                     total["recalls"] += 1
                 overhead += tokens(t)
                 control_output += tokens(t)

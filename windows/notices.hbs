@@ -1,0 +1,16 @@
+Rust libraries in Codex CLI
+For unmodified source distributions see the named packages at https://crates.io/crates/NAME/VERSION
+The original git revisions for git dependencies are pinned in the Codex lockfile at
+https://github.com/openai/codex/blob/9776d3c2ab8e0f822058177ea4db70103e76fcd6/codex-rs/Cargo.lock
+Nucleo and nucleo-matcher source: https://github.com/helix-editor/nucleo/tree/4253de9faabb4e5c6d81d946a5e35a90f87347ee
+
+{{#each licenses}}
+-------------------------------
+{{name}}
+{{#each used_by}}
+{{crate.name}} {{crate.version}}
+{{/each}}
+
+{{{text}}}
+
+{{/each}}

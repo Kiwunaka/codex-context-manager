@@ -4,6 +4,12 @@
 
 CCM reduces the amount of old tool output a coding agent carries forward. It selects relevant lines before the first request, lets the agent inspect and hide obsolete results, and estimates how long it may take to recover the cost of a cache miss. The original text stays in the local session log.
 
+## Windows x64 installer
+
+**[Download CCM-Setup-x64.exe](https://github.com/Kiwunaka/codex-context-manager/releases/latest/download/CCM-Setup-x64.exe)** · [Installation and rollback](docs/windows.md#english) · [Latest release](https://github.com/Kiwunaka/codex-context-manager/releases/latest)
+
+Quit Microsoft Store Codex Desktop, run the installer, then use **Codex + CCM** for the official UI with the CCM engine. **CCM Stats** opens the local dashboard. No Python or Rust installation is needed. The installer is unsigned. The stock context indicator and configuration stay unchanged. Desktop and the CCM engine update independently. Tested with Desktop 26.1215.2850.0 on Windows x64 and GPT-6.3 Astra.
+
 ![Input tokens over 2,000 requests with four cleanups and no native compaction](docs/input.svg)
 
 ## Results and limitations
@@ -22,7 +28,7 @@ A separate 550k-token development exercise had the model explore a Python projec
 
 v10 had more requests and a larger total input than v9. On one short task it cost 7.87% more than the baseline. Each configuration ran once. Network retries, system prompts and agent decisions varied.
 
-## Try it
+## Verify the numbers or build from source
 
 Run from the root of a clone with Python 3.11 or later.
 
