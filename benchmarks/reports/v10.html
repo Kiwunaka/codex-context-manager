@@ -1,0 +1,676 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CCM · Разработка на Astra Medium</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f7f8;color:#18272e;margin:auto;padding:36px 5% 60px;max-width:1080px;font:15px/1.53 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}header{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#51616d}b{font-weight:620}header b{letter-spacing:.08em}h1{font-size:clamp(26px,4vw,36px);line-height:1.13;letter-spacing:-.03em;margin:28px 0 10px}p{margin:8px 0;color:#43535a;max-width:86ch}h2{font-size:19px;margin:26px 0 10px;letter-spacing:-.015em}section{border:1px solid #dde2e4;background:white;border-radius:14px;padding:17px 20px;margin-top:12px}nav{display:flex;gap:4px;flex-wrap:wrap;margin:20px 0 12px}button{border:none;background:none;cursor:pointer;font:inherit;color:#44545c;padding:7px 13px;border-radius:8px}button:hover{background:#e5e9ec}button[aria-pressed=true]{background:#163743;color:white}table{width:100%;border-collapse:collapse;line-height:1.38;font-size:14px}td,th{padding:9px 3px;text-align:right}th{font-weight:600}tr+tr{border-top:1px solid #edf0f2}td:first-child,th:first-child{text-align:left}td:not(:first-child){white-space:nowrap}td:last-child{font-weight:600;color:#0f6860}.bar{display:grid;grid-template-columns:90px 1fr 85px;gap:14px;align-items:center;padding:6px 0}.bar span{height:12px;border-radius:3px;background:#eff1f3;overflow:hidden}.bar i{display:block;height:100%;background:#a0a9af}.bar:nth-child(2) i{background:#5c6eb1}.bar:nth-child(3) i{background:#138579}.bar b{text-align:right}small,.small{display:block;font-size:13px;color:#546670}a{color:#10665c}#metric{margin:0 0 10px;font-size:13px}#summary{font-size:17px;line-height:1.38;margin:18px 0 4px}summary{cursor:pointer;font-weight:600}details{margin-top:24px;padding-top:12px;border-top:1px solid #ccd5da}details p{font-size:14px}#steps td:first-child{width:40%}#steps button{padding:4px 6px;text-align:left}#insight{margin:10px 0 0}#detail{background:#f4f7f8;padding:10px 12px;border-radius:8px;margin-top:10px}footer{margin-top:24px}
+@media(max-width:620px){body{padding:20px 12px;font-size:14px}header{font-size:11px}button{padding:6px 8px}section{padding:11px 9px;border-radius:10px}td,th{font-size:12px;padding:8px 2px}.bar{grid-template-columns:66px 1fr 63px;gap:8px}#summary{font-size:15px}#steps td:first-child{width:auto}#steps button{padding:2px 0}#steps button[aria-pressed=true]{background:#e0ede9;color:#0c5d54}#metric{font-size:12px}small,.small{font-size:12px}}
+</style>
+<header><b>CCM / CODEX DESKTOP</b><span>GPT-6.3 Astra · Medium</span></header>
+<h1>Расход на разработку</h1>
+<p>Окно 500 тыс. · доступно 475 тыс. · автосжатие 350 тыс.</p>
+<nav id="suite"><button data-s="long">550 тыс. токенов</button><button data-s="short1">Валидация</button><button data-s="short2">Остаток</button></nav>
+<section>
+<nav id="metric"><button data-m="cost">Кредиты</button><button data-m="s">Секунды</button><button data-m="hit">Кэш, %</button><button data-m="n">Запросы</button></nav>
+<div id="bars"></div><div id="summary" aria-live="polite"></div><p class="small" id="insight"></p>
+</section>
+<h2>За всю сессию</h2><section><table id="totals"></table></section>
+<div id="tasks"><h2>Пять этапов одного проекта</h2>
+<section><small>Показатель меняется вместе с графиком. Нажмите на этап, чтобы увидеть его результат.</small><table id="steps"></table><div id="detail" class="small"></div></section></div>
+<h2>Сколько занял сам CCM</h2>
+<section><table id="overhead"></table><p class="small" id="extra"></p>
+<p class="small">Все запросы уже входят в итог. Стоимость пометок, напоминаний и автовозврата оценена при первом чтении по обычной ставке и повторениях из кэша. Вывод команд управления до обрезки показан отдельно. Отделить его точную долю в списании нельзя.</p></section>
+<h2>Что изменилось после замера</h2><section><p>В каждой новой группе результатов полная подсказка о восстановлении остаётся у первого сокращения. Остальные сохраняют ID и смещение. План выводит прогноз, список по умолчанию показывает 12 блоков. Полные версии доступны через <code>--all</code>.</p>
+<p id="offline"></p><small>Это локальная проверка. В верхних таблицах остались исходные живые прогоны.</small></section>
+<details open><summary>Как сравнивали</summary>
+<p>По одной независимой сессии на вариант и сценарий. Один и тот же движок v10 с отключённым CCM служил контролем. В длинном тесте каждый получил одинаковые 550 000 токенов исторических исходников в пяти порциях. Отдельно Astra искала файлы, меняла код и запускала unittest в изолированной копии. В двух коротких чатах фоновых исходников нет.</p>
+<p>Учебная сборка из трёх исторических модулей и JSON-интерфейса. Независимые проверки вызывают отчёты через функцию Python. На исходной версии проходят 3 из 44 сценариев длинной задачи. Это не проверка всей платформы. Каждый следующий этап включает проверки предыдущих.</p>
+<p>Считаем все записи расхода по журналам Codex, включая сжатие и повторные запросы. Суммы совпали с локальным монитором и панелью. По <a href="https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business">тарифу Standard</a> миллион новых входных токенов стоит 200 кредитов, кэшированных 10, выходных 1000. Фактическое списание подписки по чату недоступно.</p>
+<p>Время включает повторы сетевых запросов, инструменты и тесты. До первого ответа один общий запуск завершился таймаутом маршрутизации без записей расхода. В таблице время успешных сессий. Различия в загруженных инструкциях и сетевых повторах ограничивают точность сравнения скорости и расхода. Кэш считается как сумма кэшированного входа, делённая на весь вход.</p></details>
+<footer><small>Расчёты выполнены локально. Исходники и переписки в отчёт не включены.</small></footer>
+<script>
+const data={
+  "short1": {
+    "baseline": {
+      "i": 180768,
+      "c": 143336,
+      "o": 613,
+      "cost": 9.53276,
+      "n": 5,
+      "compact": 0,
+      "refs": 0,
+      "refTokens": 0,
+      "s": 82.187,
+      "test_s": 6.25,
+      "peak": 37377,
+      "cc": 0,
+      "first": 34940,
+      "prefix": 0.9996164333884274,
+      "longest": 5,
+      "streak": 5,
+      "mark": 0,
+      "excerpts": 0,
+      "notice": 0,
+      "once": 0,
+      "all": 0,
+      "service": 0.0,
+      "localMs": 1.569,
+      "medMs": 0.275,
+      "clips": 0,
+      "focused": 0,
+      "hidden": 0,
+      "match": true,
+      "retry": 1,
+      "hit": 0.792927951849885,
+      "steps": [
+        {
+          "n": 5,
+          "s": 82.187,
+          "cost": 9.53276,
+          "i": 37377,
+          "quality": 10,
+          "total": 10,
+          "testOK": true,
+          "calls": 4
+        }
+      ],
+      "ops": {
+        "list": 1,
+        "search": 2,
+        "read": 3,
+        "write": 1,
+        "test": 2,
+        "edit": 2,
+        "status": 1
+      },
+      "toolTokens": 1676,
+      "ctlTokens": 0
+    },
+    "v9": {
+      "i": 213884,
+      "c": 177388,
+      "o": 642,
+      "cost": 9.71508,
+      "n": 6,
+      "compact": 0,
+      "refs": 0,
+      "refTokens": 0,
+      "s": 92.39,
+      "test_s": 3.25,
+      "peak": 36447,
+      "cc": 0,
+      "first": 34936,
+      "prefix": 0.9997238456466239,
+      "longest": 6,
+      "streak": 6,
+      "mark": 80,
+      "excerpts": 1,
+      "notice": 0,
+      "once": 80,
+      "all": 320,
+      "service": 0.0184,
+      "localMs": null,
+      "medMs": null,
+      "clips": 5,
+      "focused": 1,
+      "hidden": 0,
+      "match": true,
+      "retry": 2,
+      "hit": 0.8293654504310748,
+      "steps": [
+        {
+          "n": 6,
+          "s": 92.39,
+          "cost": 9.71508,
+          "i": 36447,
+          "quality": 10,
+          "total": 10,
+          "testOK": true,
+          "calls": 5
+        }
+      ],
+      "ops": {
+        "list": 1,
+        "search": 2,
+        "read": 5,
+        "edit": 1,
+        "write": 1,
+        "status": 1,
+        "test": 1
+      },
+      "toolTokens": 1375,
+      "ctlTokens": 0
+    },
+    "v10": {
+      "i": 251545,
+      "c": 214265,
+      "o": 684,
+      "cost": 10.28265,
+      "n": 7,
+      "compact": 0,
+      "refs": 0,
+      "refTokens": 0,
+      "s": 98.407,
+      "test_s": 6.328,
+      "peak": 37203,
+      "cc": 0,
+      "first": 34850,
+      "prefix": 0.9996407610267704,
+      "longest": 7,
+      "streak": 7,
+      "mark": 76,
+      "excerpts": 1,
+      "notice": 0,
+      "once": 76,
+      "all": 380,
+      "service": 0.01824,
+      "localMs": 55.807,
+      "medMs": 6.577,
+      "clips": 6,
+      "focused": 1,
+      "hidden": 0,
+      "match": true,
+      "retry": 3,
+      "hit": 0.851795901329782,
+      "steps": [
+        {
+          "n": 7,
+          "s": 98.407,
+          "cost": 10.28265,
+          "i": 37203,
+          "quality": 10,
+          "total": 10,
+          "testOK": true,
+          "calls": 6
+        }
+      ],
+      "ops": {
+        "list": 1,
+        "search": 3,
+        "read": 6,
+        "write": 1,
+        "test": 2,
+        "edit": 1,
+        "status": 1
+      },
+      "toolTokens": 2301,
+      "ctlTokens": 0
+    }
+  },
+  "short2": {
+    "baseline": {
+      "i": 142965,
+      "c": 106426,
+      "o": 489,
+      "cost": 8.86106,
+      "n": 4,
+      "compact": 0,
+      "refs": 0,
+      "refTokens": 0,
+      "s": 33.359,
+      "test_s": 2.859,
+      "peak": 36530,
+      "cc": 0,
+      "first": 34960,
+      "prefix": 0.9999154413491802,
+      "longest": 4,
+      "streak": 4,
+      "mark": 0,
+      "excerpts": 0,
+      "notice": 0,
+      "once": 0,
+      "all": 0,
+      "service": 0.0,
+      "localMs": 1.426,
+      "medMs": 0.3195,
+      "clips": 0,
+      "focused": 0,
+      "hidden": 0,
+      "match": true,
+      "retry": 0,
+      "hit": 0.7444199629279894,
+      "steps": [
+        {
+          "n": 4,
+          "s": 33.359,
+          "cost": 8.86106,
+          "i": 36530,
+          "quality": 5,
+          "total": 5,
+          "testOK": true,
+          "calls": 3
+        }
+      ],
+      "ops": {
+        "list": 1,
+        "search": 1,
+        "read": 3,
+        "edit": 2,
+        "write": 1,
+        "status": 1,
+        "test": 1
+      },
+      "toolTokens": 965,
+      "ctlTokens": 0
+    },
+    "v9": {
+      "i": 98308,
+      "c": 72933,
+      "o": 488,
+      "cost": 6.29233,
+      "n": 4,
+      "compact": 0,
+      "refs": 0,
+      "refTokens": 0,
+      "s": 34.282,
+      "test_s": 3.734,
+      "peak": 25366,
+      "cc": 0,
+      "first": 23804,
+      "prefix": 0.9998766142962902,
+      "longest": 4,
+      "streak": 4,
+      "mark": 0,
+      "excerpts": 0,
+      "notice": 0,
+      "once": 0,
+      "all": 0,
+      "service": 0.0,
+      "localMs": null,
+      "medMs": null,
+      "clips": 3,
+      "focused": 0,
+      "hidden": 0,
+      "match": true,
+      "retry": 0,
+      "hit": 0.7418826545143834,
+      "steps": [
+        {
+          "n": 4,
+          "s": 34.282,
+          "cost": 6.29233,
+          "i": 25366,
+          "quality": 5,
+          "total": 5,
+          "testOK": true,
+          "calls": 3
+        }
+      ],
+      "ops": {
+        "list": 1,
+        "search": 1,
+        "read": 3,
+        "edit": 2,
+        "write": 1,
+        "test": 1,
+        "status": 1
+      },
+      "toolTokens": 965,
+      "ctlTokens": 0
+    },
+    "v10": {
+      "i": 98453,
+      "c": 73002,
+      "o": 499,
+      "cost": 6.3192200000000005,
+      "n": 4,
+      "compact": 0,
+      "refs": 0,
+      "refTokens": 0,
+      "s": 42.5,
+      "test_s": 2.812,
+      "peak": 25389,
+      "cc": 0,
+      "first": 23806,
+      "prefix": 0.9991514288842659,
+      "longest": 4,
+      "streak": 4,
+      "mark": 0,
+      "excerpts": 0,
+      "notice": 0,
+      "once": 0,
+      "all": 0,
+      "service": 0.0,
+      "localMs": 22.68,
+      "medMs": 5.6805,
+      "clips": 3,
+      "focused": 0,
+      "hidden": 0,
+      "match": true,
+      "retry": 0,
+      "hit": 0.741490863660833,
+      "steps": [
+        {
+          "n": 4,
+          "s": 42.5,
+          "cost": 6.3192200000000005,
+          "i": 25389,
+          "quality": 5,
+          "total": 5,
+          "testOK": true,
+          "calls": 3
+        }
+      ],
+      "ops": {
+        "list": 1,
+        "search": 1,
+        "read": 3,
+        "edit": 2,
+        "write": 1,
+        "test": 1,
+        "status": 1
+      },
+      "toolTokens": 965,
+      "ctlTokens": 0
+    }
+  },
+  "long": {
+    "baseline": {
+      "i": 3191485,
+      "c": 2544369,
+      "o": 5919,
+      "cost": 160.78589,
+      "n": 18,
+      "compact": 1,
+      "refs": 0,
+      "refTokens": 0,
+      "s": 310.905,
+      "test_s": 15.516,
+      "peak": 303882,
+      "cc": 23.75884,
+      "first": 142648,
+      "prefix": 0.9998540195411553,
+      "longest": 10,
+      "streak": 10,
+      "mark": 0,
+      "excerpts": 0,
+      "notice": 0,
+      "once": 0,
+      "all": 0,
+      "service": 0.0,
+      "localMs": 5.487,
+      "medMs": 0.297,
+      "clips": 0,
+      "focused": 0,
+      "hidden": 0,
+      "match": true,
+      "retry": 5,
+      "hit": 0.7972367095568363,
+      "steps": [
+        {
+          "n": 4,
+          "s": 124.625,
+          "cost": 34.36547,
+          "i": 148114,
+          "quality": 13,
+          "total": 13,
+          "testOK": true,
+          "calls": 3
+        },
+        {
+          "n": 3,
+          "s": 39.593,
+          "cost": 29.07696,
+          "i": 254551,
+          "quality": 24,
+          "total": 24,
+          "testOK": true,
+          "calls": 2
+        },
+        {
+          "n": 5,
+          "s": 75.312,
+          "cost": 31.48274,
+          "i": 38964,
+          "quality": 33,
+          "total": 33,
+          "testOK": true,
+          "calls": 3
+        },
+        {
+          "n": 3,
+          "s": 38.313,
+          "cost": 25.777440000000002,
+          "i": 145765,
+          "quality": 38,
+          "total": 38,
+          "testOK": true,
+          "calls": 2
+        },
+        {
+          "n": 3,
+          "s": 33.062,
+          "cost": 40.083279999999995,
+          "i": 303882,
+          "quality": 44,
+          "total": 44,
+          "testOK": true,
+          "calls": 2
+        }
+      ],
+      "ops": {
+        "list": 5,
+        "read": 17,
+        "edit": 13,
+        "write": 5,
+        "test": 5,
+        "status": 5,
+        "search": 2
+      },
+      "toolTokens": 10389,
+      "ctlTokens": 0
+    },
+    "v9": {
+      "i": 3014214,
+      "c": 2725915,
+      "o": 5558,
+      "cost": 90.47695,
+      "n": 17,
+      "compact": 0,
+      "refs": 1,
+      "refTokens": 44,
+      "s": 297.75,
+      "test_s": 15.689,
+      "peak": 291609,
+      "cc": 0,
+      "first": 80085,
+      "prefix": 0.9997175499200215,
+      "longest": 17,
+      "streak": 17,
+      "mark": 21361,
+      "excerpts": 382,
+      "notice": 363,
+      "once": 21768,
+      "all": 195462,
+      "service": 6.09054,
+      "localMs": null,
+      "medMs": null,
+      "clips": 559,
+      "focused": 136,
+      "hidden": 0,
+      "match": true,
+      "retry": 5,
+      "hit": 0.9043535064199157,
+      "steps": [
+        {
+          "n": 4,
+          "s": 106.282,
+          "cost": 19.83764,
+          "i": 85364,
+          "quality": 13,
+          "total": 13,
+          "testOK": true,
+          "calls": 3
+        },
+        {
+          "n": 3,
+          "s": 39.312,
+          "cost": 13.5002,
+          "i": 129713,
+          "quality": 24,
+          "total": 24,
+          "testOK": true,
+          "calls": 2
+        },
+        {
+          "n": 4,
+          "s": 82.281,
+          "cost": 19.47653,
+          "i": 186864,
+          "quality": 33,
+          "total": 33,
+          "testOK": true,
+          "calls": 3
+        },
+        {
+          "n": 3,
+          "s": 37.813,
+          "cost": 16.27803,
+          "i": 229972,
+          "quality": 38,
+          "total": 38,
+          "testOK": true,
+          "calls": 2
+        },
+        {
+          "n": 3,
+          "s": 32.062,
+          "cost": 21.38455,
+          "i": 291609,
+          "quality": 44,
+          "total": 44,
+          "testOK": true,
+          "calls": 2
+        }
+      ],
+      "ops": {
+        "list": 5,
+        "read": 15,
+        "edit": 15,
+        "write": 5,
+        "test": 5,
+        "status": 2,
+        "search": 1,
+        "context": 3
+      },
+      "toolTokens": 12868,
+      "ctlTokens": 3360
+    },
+    "v10": {
+      "i": 3669372,
+      "c": 3360978,
+      "o": 5882,
+      "cost": 101.17058,
+      "n": 19,
+      "compact": 0,
+      "refs": 1,
+      "refTokens": 44,
+      "s": 333.313,
+      "test_s": 14.735,
+      "peak": 307621,
+      "cc": 0,
+      "first": 94633,
+      "prefix": 0.9997700603048828,
+      "longest": 19,
+      "streak": 19,
+      "mark": 21440,
+      "excerpts": 383,
+      "notice": 468,
+      "once": 21952,
+      "all": 220410,
+      "service": 6.37498,
+      "localMs": 556.45,
+      "medMs": 17.384,
+      "clips": 557,
+      "focused": 137,
+      "hidden": 0,
+      "match": true,
+      "retry": 6,
+      "hit": 0.9159545557114406,
+      "steps": [
+        {
+          "n": 4,
+          "s": 95.391,
+          "cost": 23.99027,
+          "i": 99933,
+          "quality": 13,
+          "total": 13,
+          "testOK": true,
+          "calls": 3
+        },
+        {
+          "n": 3,
+          "s": 36.343,
+          "cost": 13.90884,
+          "i": 144262,
+          "quality": 24,
+          "total": 24,
+          "testOK": true,
+          "calls": 2
+        },
+        {
+          "n": 6,
+          "s": 118.688,
+          "cost": 24.36902,
+          "i": 202543,
+          "quality": 33,
+          "total": 33,
+          "testOK": true,
+          "calls": 4
+        },
+        {
+          "n": 3,
+          "s": 43.125,
+          "cost": 16.69306,
+          "i": 245070,
+          "quality": 38,
+          "total": 38,
+          "testOK": true,
+          "calls": 2
+        },
+        {
+          "n": 3,
+          "s": 39.766,
+          "cost": 22.20939,
+          "i": 307621,
+          "quality": 44,
+          "total": 44,
+          "testOK": true,
+          "calls": 2
+        }
+      ],
+      "ops": {
+        "list": 5,
+        "read": 16,
+        "edit": 15,
+        "write": 5,
+        "test": 5,
+        "status": 5,
+        "search": 1,
+        "context": 7
+      },
+      "toolTokens": 19486,
+      "ctlTokens": 8926
+    }
+  }
+}, $=x=>document.getElementById(x), modes=['baseline','v9','v10'], labels=['Без CCM','v9','v10'], names=['Метрики хоста','Загрузка сети','Состояние моста','Сводка по узлам','Отчёт об инциденте'], num=(n,d=0)=>n==null?'—':n.toLocaleString('ru-RU',{maximumFractionDigits:d,minimumFractionDigits:d}),fmt=(v,m)=>num(m=='hit'?v*100:v,m=='n'?0:2);
+let suite='long',metric='cost',step=2;
+function table(id,rows){$(id).innerHTML='<tr><th></th>'+labels.map(l=>'<th>'+l+'</th>').join('')+'</tr>'+rows.map(([t,fn])=>'<tr><td>'+t+'</td>'+modes.map(m=>'<td>'+fn(data[suite][m])+'</td>').join('')+'</tr>').join('')}
+function draw(){
+ const all=modes.map(m=>data[suite][m]), max=Math.max(...all.map(x=>x[metric])),long=suite=='long';
+ document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m==metric))
+ document.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.s==suite))
+ $('bars').innerHTML=all.map((x,j)=>'<div class="bar">'+labels[j]+'<span><i style="width:'+100*x[metric]/max+'%"></i></span><b>'+fmt(x[metric],metric)+'</b></div>').join('')
+ $('summary').textContent=long?'v10 потратил на 37,1% меньше кредитов, чем без CCM. Самым быстрым и дешёвым оказался v9.':suite=='short1'?'У всех по 10 из 10. У v10 два дополнительных запроса и на 7,9% больше расход.':'У всех по 5 из 5. Экономию на этом запуске нельзя приписать CCM.'
+ $('insight').textContent=long?'v9 стартовал с меньшим объёмом служебных инструкций. v10 сделал два дополнительных запроса на этапе обработки мостов. Ни один вариант с CCM не дошёл до автосжатия.':suite=='short1'?'Входные условия почти совпали. Задача проверяла фильтрацию задержки без изменения остальных метрик.':'У v9 и v10 первый вход был примерно на 11 тыс. токенов меньше из-за системных инструкций. Оба варианта обошлись без сокращения содержимого файлов.'
+ table('totals',[['Кредиты Standard',x=>num(x.cost,2)],['Время, с',x=>num(x.s,1)],['Проверки',x=>x.steps.at(-1).quality+'/'+x.steps.at(-1).total],['Запросы с учётом сжатий',x=>x.n],['Автосжатия',x=>x.compact],['Максимум без сжатия',x=>x.longest],['Сетевые повторы',x=>x.retry],['Первый вход',x=>num(x.first)],['Вход без кэша',x=>num(x.i-x.c)],['Из кэша',x=>num(x.c)],['Доля кэша',x=>num(x.hit*100,2)+'%'],['Выход',x=>num(x.o)],['Конечный вход',x=>num(x.steps.at(-1).i)]])
+ $('tasks').hidden=!long
+ if(long){
+ const m=metric=='hit'?'i':metric
+ table('steps',names.map((l,i)=>['<button data-j="'+i+'" aria-pressed="'+(step==i)+'">'+l+'</button>',x=>m=='i'?num(x.steps[i].i/1000,1)+'k':fmt(x.steps[i][m],m)]))
+ $('detail').textContent=(metric=='hit'?'Здесь показан вход на конец этапа в тысячах токенов. ':'')+names[step]+' · у всех '+all[0].steps[step].total+' из '+all[0].steps[step].total+' проверок. Запросов по порядку колонок — '+all.map(x=>x.steps[step].n).join(' / ')+'.'
+ }
+ table('overhead',[['Сокращено с пропусками',x=>x.excerpts],['Пометки, ток.',x=>num(x.mark)],['Напоминания, ток.',x=>num(x.notice)],['Автовозврат, ток.',x=>num(x.refTokens)],['С повторами, ток.',x=>num(x.all)],['Вклад, ≈ кр.',x=>num(x.service,3)],['Команды управления',x=>x.ops.context||0],['Их вывод, ток.',x=>num(x.ctlTokens)],['Скрыто по команде',x=>x.hidden]])
+ $('extra').textContent='Локальная подготовка CCM v10 заняла '+num(all[2].localMs,1)+' мс суммарно. Медиана на запрос — '+num(all[2].medMs,1)+' мс. Время сети и внешних команд сюда не входит.'
+}
+document.addEventListener('click',e=>{let d=e.target.dataset;if(d.s)suite=d.s;else if(d.m)metric=d.m;else if(d.j!=null)step=+d.j;else return;draw()})
+$('offline').textContent="\u041d\u0430 \u043b\u043e\u043a\u0430\u043b\u044c\u043d\u043e\u043c \u043f\u043e\u0432\u0442\u043e\u0440\u0435 550\u202f000 \u0442\u043e\u043a\u0435\u043d\u043e\u0432 \u0432\u0441\u0435 550 \u0431\u043b\u043e\u043a\u043e\u0432 \u0441\u043e\u0445\u0440\u0430\u043d\u0438\u043b\u0438 \u0442\u0435 \u0436\u0435 \u0434\u0430\u043d\u043d\u044b\u0435. \u0423\u0431\u0440\u0430\u043d\u043e 10\u202f209 \u0442\u043e\u043a\u0435\u043d\u043e\u0432 \u043f\u043e\u0434\u0441\u043a\u0430\u0437\u043e\u043a. \u041c\u0435\u0434\u0438\u0430\u043d\u0430 \u043f\u043e\u0434\u0433\u043e\u0442\u043e\u0432\u043a\u0438 \u0437\u0430\u043f\u0440\u043e\u0441\u0430 \u0432 \u0441\u0446\u0435\u043d\u0430\u0440\u0438\u0438 \u0431\u0435\u0437 \u0441\u0436\u0430\u0442\u0438\u044f \u2014 344 \u043c\u0441 \u0443 v9 \u0438 187 \u043c\u0441 \u0443 \u043e\u0431\u043d\u043e\u0432\u043b\u0451\u043d\u043d\u043e\u0433\u043e v10. \u041d\u0430 \u0438\u043d\u0434\u0435\u043a\u0441\u0435 \u043f\u043e\u0441\u043b\u0435\u0434\u043d\u0435\u0433\u043e \u0441\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u044f plan \u0441\u043e\u043a\u0440\u0430\u0442\u0438\u043b\u0441\u044f \u0441 1\u202f493 \u0434\u043e 103 \u0442\u043e\u043a\u0435\u043d\u043e\u0432, list \u2014 \u0441 7\u202f723 \u0434\u043e 219."
+draw()
+</script></html>

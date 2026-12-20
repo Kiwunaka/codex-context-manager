@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CCM v9 · Решение задач на Python</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f5;color:#142c32;font:15px/1.5 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1070px;margin:auto;padding:32px 32px 52px}header,.row,.keys,.facts,.score,nav,.detail{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header,.row{justify-content:space-between}header{font-weight:600; border-bottom:1px solid #d5dedd;padding-bottom:15px}header b{letter-spacing:.1em;color:#08765e}header span,p,small,.keys,.meta,footer,summary{color:#53686c}h1{font-size:clamp(29px,4vw,47px);line-height:1.13;font-weight:650;letter-spacing:-.043em;margin:28px 0 14px}h2{font-size:21px;letter-spacing:-.024em;margin:0}section{border:1px solid #dae1de;border-radius:16px;padding:22px 24px;margin:18px 0;background:#fff}p{margin:9px 0}#lead{max-width:780px}.facts{align-items:flex-start;display:grid;grid-template-columns:repeat(3,1fr);margin:26px 0;gap:16px}.facts article{display:flex;flex-direction:column;border-left:3px solid #09836a;padding:0 12px 0 16px}.facts b{font-size:36px;font-weight:600;line-height:1.28;margin:5px 0;letter-spacing:-.04em}.facts span{font-weight:600}small,.keys,.meta,footer{font-size:13px}nav{background:#edf1ef;border-radius:10px;padding:3px;gap:0}button{font:inherit;color:inherit;background:transparent;cursor:pointer;border:none}nav button{font-size:14px;padding:6px 12px;border-radius:7px}.on{font-weight:600;background:white;box-shadow:0 1px 3px #223a3822}button:focus-visible,summary:focus-visible{outline:2px solid #996f17;outline-offset:1px}.keys{gap:16px;margin:7px 0 13px}.keys span{white-space:nowrap}i{display:inline-block;width:11px;height:11px;margin-right:5px;border-radius:3px}.a{background:#98a8b7}.b{background:#11826b}#jobs{display:grid;gap:2px}.job{display:grid;width:100%;text-align:left;align-items:center;grid-template-columns:24px minmax(190px,255px) 1fr 74px 74px;padding:9px 8px;gap:10px;line-height:1.3;border-radius:6px;font-size:14px}.job:not(.label):hover,.sel{background:#f0f6f4}.label{font-weight:600;color:#5a6e71;font-size:12px;padding-bottom:3px}.job span:nth-last-child(-n+2){text-align:right}.job span:last-child{font-weight:600;color:#096f5e}.bar{display:grid;gap:3px}.bar div{height:6px;border-radius:2px;transition:width .18s}.no{color:#708388;font-size:12px}.detail{font-size:14px;margin-top:12px;padding:14px;background:#eff5f3;display:block;border-radius:8px}.detail p{margin:3px 0}.meta{font-family:Consolas,monospace;font-size:12px}#caption{font-size:14px;min-height:42px}table{width:100%;border-collapse:collapse;font-size:14px;text-align:right}td,th{padding:9px 10px;border-bottom:1px solid #e8eeed}th{font-weight:600;color:#52686a}td:first-child,th:first-child{text-align:left;padding-left:0}td:last-child,th:last-child{color:#075e50;font-weight:600;background:#eff8f5}tr:last-child td{border-bottom:none}tbody tr:hover{background:#f8faf9}section p,details{font-size:14px}summary{cursor:pointer;font-weight:600}details{margin-top:14px}a{color:#136d5f}.story{background:#e8f4ed;border:none}.story p{color:#244d44}footer{margin-top:12px}
+@media(max-width:720px){body{font-size:14px}main{padding:16px 12px 36px}header{gap:5px}header span{font-size:13px}section{padding:16px 12px}.facts{gap:8px;margin:22px 0}.facts article{padding-left:6px;padding-right:0}.facts b{font-size:clamp(20px,5.9vw,31px)}.facts span,.facts small{font-size:12px}.facts span{min-height:36px}.job{grid-template-columns:18px 1fr 55px 55px;gap:5px;font-size:12px;padding:7px 4px}.job .bar{grid-area:2/2/3/5}.bar div{height:4px}.label{font-size:11px}.label .bar{display:none}.no{font-size:11px}.keys{font-size:12px;gap:8px}.detail{font-size:13px;padding:10px}.detail p{font-size:13px}th,td{font-size:12px;padding:8px 4px}td:not(:first-child),th:not(:first-child){white-space:nowrap}nav button{font-size:13px;padding:6px 10px}h2{font-size:19px}}
+</style></head>
+<body><main>
+<header><b>CCM / 09</b><span>GPT-6.3 Astra · Medium · Python 3.12</span></header>
+<h1>11 задач на 550 000 токенов</h1>
+<p id="lead">CCM снизил расход во всех 11 задачах. На скорость сильнее всего повлияло одно пропущенное автосжатие. Разницу в качестве дала ошибка в подсчёте визитов.</p>
+<div class="facts">
+<article><span>Расход кредитов</span><b>−43,7%</b><small>150,04 → 84,41</small></article>
+<article><span>Время решения</span><b>−7,3%</b><small>171,01 → 158,46 с</small></article>
+<article><span>Задач решено с v9</span><b>11 из 11</b><small>Без CCM — 10</small></article>
+</div>
+<section><div class="row"><h2>Сравнение по задачам</h2><nav><button data-m="cost" class="on">Кредиты</button><button data-m="s">Секунды</button><button data-m="ok">Тесты</button></nav></div>
+<p id="caption"></p><div class="keys"><span><i class="a"></i>Без CCM</span><span><i class="b"></i>CCM v9</span><span>Выберите строку для деталей</span></div>
+<div id="jobs"></div><div class="detail" id="detail" aria-live="polite"></div></section>
+<section class="story"><h2>Где потерялись визиты</h2>
+<p>В тесте одна сессия открыла статью, перешла на сайт и подтвердила подключение. Без CCM код записал один переход и одно подключение, но оставил число визитов равным нулю. Просмотры собирались в набор, а затем не попадали в итоговый отчёт.</p>
+<p>Версия с CCM вернула по единице во всех трёх полях. На задаче об атрибуции она прошла 13 из 13 проверок. Вторая версия прошла 4 из 13. В остальных десяти задачах обе версии прошли все проверки.</p></section>
+<section><div class="row"><h2>Расход за сессию</h2><small>Включены сжатия и повторное чтение</small></div>
+<table><thead><tr><th>Метрика</th><th>Без CCM</th><th>CCM v9</th></tr></thead><tbody id="metrics"></tbody></table>
+<p>Совокупный вход уменьшился на 2,36%. Вход вне кэша сократился на 339 567 токенов, или 51,45%. Это сэкономило 67,91 кредита. Дополнительное чтение кэша стоило 2,94 кредита, на выходе сэкономлено ещё 0,66. Итоговая разница составляет 65,63 кредита.</p>
+<p>Время указано от загрузки исходников до ответа по каждой задаче. На девяти задачах, где ни одна версия не сжимала историю, v9 заняла 120,07 с против 111,45 с. Ускорение всего прогона нельзя переносить на короткие чаты.</p></section>
+<section><h2>Условия сравнения</h2>
+<p>Из пяти рабочих чатов взяли 10 коммитов и выделили 11 задач уровня функций. Для каждой восстановили версию до изменений. Обе ветки получили в одном порядке одинаковые задания и 550 фрагментов из 95 файлов проекта, по 50 000 токенов на задачу. Это объём до фильтрации, без служебных инструкций и повторных входов.</p>
+<p>Две независимые сессии Codex app-server на одном движке v9 с включённым и выключенным CCM. Окно 500 000, доступно 475 000. Порог автосжатия 250 000. Обе сессии запущены параллельно. Время внешнего тестирования решений не входит в скорость модели.</p>
+<p>Модель возвращала полные функции. Можно было запросить исходные определения заново один раз на задачу. Код проверялся после ответа, без подсказок по ошибкам. Использованы изолированные проверки Python, SQLite в памяти и подмены внешних зависимостей. Эталонные функции из Git прошли все сценарии. Исходная версия не прошла ни одной задачи целиком.</p>
+<details><summary>Что можно заключить из теста</summary>
+<p>Это один парный прогон заранее подготовленных задач. Проверяются ответы на конкретных входах в сравнении с эталоном. Модель не исследовала репозиторий самостоятельно и не разворачивала проект. Результат не гарантирует такую же экономию и точность при работе над продуктом.</p>
+<p>Стоимость по <a href="https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business">тарифу Astra Standard</a> за миллион токенов составляет 200 кредитов за новый вход, 10 за кэш и 1 000 за выход. Суммы сверены по журналам модели, панели CCM и локальному счётчику. Экономия относится к расчётным кредитам. Квота подписки может изменяться иначе.</p>
+</details></section>
+<footer>Локальный отчёт · 26 запросов с учётом сжатий · без сетевых повторов</footer>
+</main><script>
+const D=[
+ {
+  "t": {
+   "i": 1940624,
+   "c": 1280640,
+   "o": 5237,
+   "cost": 150.0402,
+   "n": 13,
+   "compact": 2,
+   "refs": 0,
+   "refTokens": 0,
+   "reads": 0,
+   "s": 171.01,
+   "med": 12.94,
+   "peak": 246273,
+   "cc": 26.591,
+   "clips": 0,
+   "focused": 0,
+   "retry": 0,
+   "tasks": 10,
+   "ok": 157
+  },
+  "rows": [
+   {
+    "title": "Очередь поддержки",
+    "ref": "096849e",
+    "i": 86971,
+    "uncached": 86971,
+    "o": 170,
+    "s": 13.88,
+    "cost": 17.5642,
+    "comp": 0,
+    "read": false,
+    "ok": 13,
+    "n": 13,
+    "passed": true
+   },
+   {
+    "title": "Статус выдачи покупки",
+    "ref": "096849e",
+    "i": 139803,
+    "uncached": 52763,
+    "o": 366,
+    "s": 12.3,
+    "cost": 11.789,
+    "comp": 0,
+    "read": false,
+    "ok": 16,
+    "n": 16,
+    "passed": true
+   },
+   {
+    "title": "Возврат из банка",
+    "ref": "de04609",
+    "i": 192741,
+    "uncached": 52709,
+    "o": 306,
+    "s": 10.12,
+    "cost": 12.24812,
+    "comp": 0,
+    "read": false,
+    "ok": 10,
+    "n": 10,
+    "passed": true
+   },
+   {
+    "title": "Проверка суммы возврата",
+    "ref": "85c36a6",
+    "i": 281246,
+    "uncached": 76446,
+    "o": 1091,
+    "s": 29.7,
+    "cost": 18.4282,
+    "comp": 1,
+    "read": false,
+    "ok": 32,
+    "n": 32,
+    "passed": true
+   },
+   {
+    "title": "Недельный прогноз",
+    "ref": "e89441c",
+    "i": 88862,
+    "uncached": 52254,
+    "o": 94,
+    "s": 5.53,
+    "cost": 10.91088,
+    "comp": 0,
+    "read": false,
+    "ok": 8,
+    "n": 8,
+    "passed": true
+   },
+   {
+    "title": "Отменённые подключения",
+    "ref": "661e63d",
+    "i": 141480,
+    "uncached": 52648,
+    "o": 399,
+    "s": 12.38,
+    "cost": 11.81692,
+    "comp": 0,
+    "read": false,
+    "ok": 11,
+    "n": 11,
+    "passed": true
+   },
+   {
+    "title": "Атрибуция статей",
+    "ref": "ec13f04",
+    "i": 194051,
+    "uncached": 52227,
+    "o": 466,
+    "s": 13.72,
+    "cost": 12.32964,
+    "comp": 0,
+    "read": false,
+    "ok": 4,
+    "n": 13,
+    "passed": false
+   },
+   {
+    "title": "Распределение нагрузки",
+    "ref": "6098943",
+    "i": 246273,
+    "uncached": 51841,
+    "o": 643,
+    "s": 18.47,
+    "cost": 12.95552,
+    "comp": 0,
+    "read": false,
+    "ok": 16,
+    "n": 16,
+    "passed": true
+   },
+   {
+    "title": "Периоды компенсации",
+    "ref": "919d325",
+    "i": 336603,
+    "uncached": 77915,
+    "o": 970,
+    "s": 29.86,
+    "cost": 19.13988,
+    "comp": 1,
+    "read": false,
+    "ok": 14,
+    "n": 14,
+    "passed": true
+   },
+   {
+    "title": "Нагрузка в обе стороны",
+    "ref": "4ccdb89",
+    "i": 90192,
+    "uncached": 52304,
+    "o": 334,
+    "s": 12.94,
+    "cost": 11.17368,
+    "comp": 0,
+    "read": false,
+    "ok": 16,
+    "n": 16,
+    "passed": true
+   },
+   {
+    "title": "Метрики хоста",
+    "ref": "d1d7d50",
+    "i": 142402,
+    "uncached": 51906,
+    "o": 398,
+    "s": 12.11,
+    "cost": 11.68416,
+    "comp": 0,
+    "read": false,
+    "ok": 17,
+    "n": 17,
+    "passed": true
+   }
+  ]
+ },
+ {
+  "t": {
+   "i": 1894857,
+   "c": 1574440,
+   "o": 4578,
+   "cost": 84.4058,
+   "n": 13,
+   "compact": 1,
+   "refs": 7,
+   "refTokens": 609,
+   "reads": 1,
+   "s": 158.46,
+   "med": 12.42,
+   "peak": 233931,
+   "cc": 7.40856,
+   "clips": 500,
+   "focused": 60,
+   "retry": 0,
+   "tasks": 11,
+   "ok": 166
+  },
+  "rows": [
+   {
+    "title": "Очередь поддержки",
+    "ref": "096849e",
+    "i": 64456,
+    "uncached": 64456,
+    "o": 186,
+    "s": 14.72,
+    "cost": 13.0772,
+    "comp": 0,
+    "read": false,
+    "ok": 13,
+    "n": 13,
+    "passed": true
+   },
+   {
+    "title": "Статус выдачи покупки",
+    "ref": "096849e",
+    "i": 95277,
+    "uncached": 30765,
+    "o": 390,
+    "s": 12.01,
+    "cost": 7.18812,
+    "comp": 0,
+    "read": false,
+    "ok": 16,
+    "n": 16,
+    "passed": true
+   },
+   {
+    "title": "Возврат из банка",
+    "ref": "de04609",
+    "i": 120654,
+    "uncached": 25038,
+    "o": 295,
+    "s": 9.67,
+    "cost": 6.25876,
+    "comp": 0,
+    "read": false,
+    "ok": 10,
+    "n": 10,
+    "passed": true
+   },
+   {
+    "title": "Проверка суммы возврата",
+    "ref": "85c36a6",
+    "i": 139284,
+    "uncached": 18452,
+    "o": 420,
+    "s": 12.12,
+    "cost": 5.31872,
+    "comp": 0,
+    "read": false,
+    "ok": 32,
+    "n": 32,
+    "passed": true
+   },
+   {
+    "title": "Недельный прогноз",
+    "ref": "e89441c",
+    "i": 166694,
+    "uncached": 27046,
+    "o": 94,
+    "s": 7.74,
+    "cost": 6.89968,
+    "comp": 0,
+    "read": false,
+    "ok": 8,
+    "n": 8,
+    "passed": true
+   },
+   {
+    "title": "Отменённые подключения",
+    "ref": "661e63d",
+    "i": 193422,
+    "uncached": 26766,
+    "o": 399,
+    "s": 12.42,
+    "cost": 7.41876,
+    "comp": 0,
+    "read": false,
+    "ok": 11,
+    "n": 11,
+    "passed": true
+   },
+   {
+    "title": "Атрибуция статей",
+    "ref": "ec13f04",
+    "i": 212915,
+    "uncached": 19123,
+    "o": 571,
+    "s": 16.09,
+    "cost": 6.33352,
+    "comp": 0,
+    "read": false,
+    "ok": 13,
+    "n": 13,
+    "passed": true
+   },
+   {
+    "title": "Распределение нагрузки",
+    "ref": "6098943",
+    "i": 466811,
+    "uncached": 20691,
+    "o": 663,
+    "s": 24.2,
+    "cost": 9.2624,
+    "comp": 0,
+    "read": true,
+    "ok": 16,
+    "n": 16,
+    "passed": true
+   },
+   {
+    "title": "Периоды компенсации",
+    "ref": "919d325",
+    "i": 297225,
+    "uncached": 50825,
+    "o": 817,
+    "s": 26.27,
+    "cost": 13.446,
+    "comp": 1,
+    "read": false,
+    "ok": 14,
+    "n": 14,
+    "passed": true
+   },
+   {
+    "title": "Нагрузка в обе стороны",
+    "ref": "4ccdb89",
+    "i": 60353,
+    "uncached": 20033,
+    "o": 333,
+    "s": 10.42,
+    "cost": 4.7428,
+    "comp": 0,
+    "read": false,
+    "ok": 16,
+    "n": 16,
+    "passed": true
+   },
+   {
+    "title": "Метрики хоста",
+    "ref": "d1d7d50",
+    "i": 77766,
+    "uncached": 17222,
+    "o": 410,
+    "s": 12.8,
+    "cost": 4.45984,
+    "comp": 0,
+    "read": false,
+    "ok": 17,
+    "n": 17,
+    "passed": true
+   }
+  ]
+ }
+],get=id=>document.getElementById(id);
+const fmt=(n,d=0)=>Number(n).toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d}),[a,b]=D.map(x=>x.t);
+const metrics=[['Решено полностью',x=>x.tasks+' / 11'],['Пройдено сценариев',x=>x.ok+' / 166'],['Запросы со сжатиями',x=>x.n],['Автосжатия',x=>x.compact],['Запросы полного исходника',x=>x.reads],['Подобрано блоков по запросу',x=>x.focused],['Автовозвраты из истории',x=>x.refs],['Токены автовозвратов',x=>x.refTokens],['Совокупный вход',x=>fmt(x.i)],['Вход из кэша',x=>fmt(x.c)],['Вход вне кэша',x=>fmt(x.i-x.c)],['Попадания в кэш',x=>fmt(100*x.c/x.i,2)+'%'],['Выход',x=>fmt(x.o)],['Медиана задачи',x=>fmt(x.med,2)+' с'],['Общее время',x=>fmt(x.s,2)+' с'],['Израсходовано на сжатие, кр.',x=>fmt(x.cc,2)],['Итого, кр.',x=>fmt(x.cost,2)]];
+get('metrics').innerHTML=metrics.map(([l,f])=>'<tr><td>'+l+'</td><td>'+f(a)+'</td><td>'+f(b)+'</td></tr>').join('');
+const desc={cost:'Каждая задача потребовала меньше кредитов с CCM. Наибольшая разница возникла на возвратах, где без CCM потребовалось сжатие.',s:'С CCM быстрее 5 из 11 задач. На распределении нагрузки модель запросила полную функцию. Это единственное ручное дочитывание в двух прогонах.',ok:'Показана доля пройденных проверок по каждой задаче. Девять пропусков относятся к одному дефекту в подсчёте визитов.'};
+let m='cost',pos=3;
+function paint(){
+ const jobs=get('jobs');get('caption').textContent=desc[m];
+ const max=Math.max(...D.flatMap(d=>d.rows.map(r=>r[m])));
+ jobs.innerHTML='<div class="job label"><span>№</span><span>Задача</span><span class="bar"></span><span>Без CCM</span><span>v9</span></div>';
+ const val=r=>m==='ok'?r.ok+'/'+r.n:fmt(r[m],2),width=r=>100*r[m]/(m==='ok'?r.n:max);
+ D[0].rows.forEach((x,j)=>{
+  const y=D[1].rows[j],c=document.createElement('button');c.className='job';
+  c.innerHTML='<span class="no">'+(j+1)+'</span><span>'+x.title+'</span><span class="bar"><div class="a" style="width:'+width(x)+'%"></div><div class="b" style="width:'+width(y)+'%"></div></span><span>'+val(x)+'</span><span>'+val(y)+'</span>';
+  c.onclick=()=>{pos=j;jobs.querySelector('.sel')?.classList.remove('sel');c.classList.add('sel');
+   get('detail').innerHTML='<div class="row"><b>'+x.title+'</b><span class="meta">Git · '+x.ref+'</span></div><p>Без CCM → v9 &nbsp;·&nbsp; '+fmt(x.cost,2)+' → '+fmt(y.cost,2)+' кр. &nbsp;·&nbsp; '+fmt(x.s,2)+' → '+fmt(y.s,2)+' с &nbsp;·&nbsp; '+x.ok+'/'+x.n+' → '+y.ok+'/'+y.n+' тестов</p><p>Вход вне кэша '+fmt(x.uncached)+' → '+fmt(y.uncached)+' токенов. '+(x.comp&&y.comp?'Обе версии сжали историю.':x.comp?'Без CCM потребовалось сжатие.':y.read?'v9 запросила полный исходник.':'')+'</p>'
+  };
+  jobs.append(c);if(j===pos)c.click();
+ })
+}
+document.querySelectorAll('nav button').forEach(el=>el.onclick=()=>{m=el.dataset.m;pos=({cost:3,s:7,ok:6})[m];document.querySelector('.on').classList.remove('on');el.classList.add('on');paint()});paint();
+</script></body></html>

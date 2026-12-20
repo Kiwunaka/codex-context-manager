@@ -1,0 +1,97 @@
+"""Recompute the reported metrics from public counters. No I/O outside data/."""
+
+import csv
+from collections import Counter
+from decimal import Decimal
+from math import ceil
+from pathlib import Path
+
+DATA = Path(__file__).resolve().parent / "data"
+
+
+def read(name):
+    with (DATA / name).open(encoding="utf-8", newline="") as file:
+        return list(csv.DictReader(file))
+
+
+def credits(total, cached, output):
+    if not (0 <= cached <= total and output >= 0):
+        raise ValueError("Invalid token usage")
+    return Decimal(200 * (total - cached) + 10 * cached + 1000 * output) / 1_000_000
+
+
+def verify():
+    if not __debug__:
+        raise RuntimeError("Run without -O so validation stays enabled.")
+    rows = read("v11.csv")
+    assert [int(r["request"]) for r in rows] == list(range(1, 2001))
+    billed = sum(
+        credits(int(r["input"]), int(r["cached"]), int(r["output"])) for r in rows
+    )
+
+    def total(field):
+        return sum(int(r[field]) for r in rows)
+
+    i, c, o = map(total, ("input", "cached", "output"))
+    assert (i, c, o) == (320985079, 319969120, 13963)
+    assert credits(i, c, o) == billed == Decimal("3416.846")
+    assert total("raw_tokens") == 658244 and total("compactions") == 0
+    assert (
+        max(int(r["input"]) for r in rows) == 230155
+        and int(rows[-1]["input"]) == 191067
+    )
+    probes = [r for r in rows if r["task"] == "memory"]
+    assert Counter(int(r["lag"]) for r in probes) == Counter(
+        {d: 20 for d in (20, 100, 400, 1000, 1500)}
+    )
+    assert all(r["raw_correct"] == "1" for r in probes)
+    assert [r["request"] for r in rows if r["raw_correct"] != "1"] == ["33"]
+    assert all(r["reviewed_correct"] == "1" for r in rows)
+    print(
+        f"v11: {len(rows):,} requests, {total('compactions')} compactions, {100 * c / i:.3f}% cached, {billed} Standard credits"
+    )
+    print(
+        f"Fresh {i - c:,} / cached {c:,} / output {o:,}. Memory {len(probes)}/100. Code 1899/1900 raw, 1900/1900 reviewed."
+    )
+    batches = read("v11-batches.csv")
+    assert (
+        [int(r["request"]) for r in rows if int(r["hidden"])]
+        == [724, 1270, 1666, 1954]
+        == [int(b["request"]) for b in batches]
+    )
+    assert total("hidden") == 1750
+    for b in batches:
+        n = int(b["request"])
+        before = int(rows[n - 2]["input"])
+        after = int(rows[n - 1]["input"])
+        fresh = after - int(rows[n - 1]["cached"])
+        assert b["blocks"] == rows[n - 1]["hidden"]
+        saved = int(b["estimatedTokens"])
+        assert ceil(19 * int(b["estimatedCold"]) / saved) == int(b["payback"])
+        cold = ceil(19 * (before - saved) / saved)
+        observed = ceil(19 * fresh / (before - after))
+        print(
+            f"#{n}: {before:,} -> {after:,}, {fresh:,} fresh. Payback in calls: prefix {b['payback']}, cold {cold}, observed proxy {observed}, available {len(rows) - n + 1}"
+        )
+    tests = read("v10.csv")
+    by_case = {(r["task"], r["variant"]): r for r in tests}
+    assert len(by_case) == len(tests) == 9
+    for task in ("long", "short1", "short2"):
+        baseline = Decimal(by_case[task, "baseline"]["credits"])
+        for variant in ("baseline", "v9", "v10"):
+            r = by_case[task, variant]
+            i, c, o = (int(r[k]) for k in ("input", "cached", "output"))
+            amount = credits(i, c, o)
+            assert amount == Decimal(r["credits"]), (task, variant, amount)
+            assert (
+                int(r["quality"])
+                == int(r["total"])
+                == dict(long=44, short1=10, short2=5)[task]
+            )
+            print(
+                f"{task} {variant}: {amount} credits ({100 * (amount / baseline - 1):+.2f}%), {100 * c / i:.2f}% cached, {r['seconds']} s, {r['quality']}/{r['total']} tests"
+            )
+
+
+if __name__ == "__main__":
+    verify()

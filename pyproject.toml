@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codex-context-manager"
+version = "11.0.0"
+description = "Local usage panel and cache-aware context controls for a patched Codex engine"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+dependencies = ["tiktoken==0.13.0"]
+
+[project.urls]
+Repository = "https://github.com/Kiwunaka/codex-context-manager"
+
+[tool.setuptools]
+packages = ["codex_ccm"]
+
+[tool.setuptools.package-data]
+codex_ccm = ["usage.html"]

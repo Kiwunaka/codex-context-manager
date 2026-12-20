@@ -1,0 +1,412 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CCM · Расход сессии</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#242725;background:#fafbf9;font:14px/1.45 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1130px;margin:auto;padding:20px 30px 34px}header,.row,.tabs,.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #dedfdb;padding-bottom:15px;margin-bottom:21px}.push{margin-left:auto}button,select{font:inherit;color:inherit;background:white;border:1px solid #dedfdb;border-radius:7px;padding:5px 10px;cursor:pointer;max-width:100%}button:hover,select:hover{border-color:#9caca0}header strong{font-size:17px;letter-spacing:-.4px}small,.muted,summary{font-size:13px;color:#686e6b}h1,h2,p{margin:0}h1{font-size:25px;font-weight:600;letter-spacing:-.7px}h2{font-size:15px;font-weight:600}.ring{width:26px;height:26px;border-radius:50%;background:conic-gradient(#2c735e var(--p),#e0e5e1 0);mask:radial-gradient(circle,transparent 50%,#000 53%)}.meter{height:7px;background:#e7eae7;position:relative;display:flex;gap:1px;margin:12px 0 7px;border-radius:4px}.meter b{position:absolute;height:15px;top:-4px;width:2px;background:#494c49}.panel{background:white;border:1px solid #dedfdb;border-radius:11px;overflow:hidden}.summary{display:grid;grid-template-columns:repeat(4,1fr);margin:18px 0 10px}.summary>div{padding:14px 18px;min-width:0}.summary>div+div{border-left:1px solid #ebedea}.num{font-size:24px;letter-spacing:-.65px;font-weight:600;line-height:1.55}.pos{color:#147650}.neg{color:#b14425}.title{margin:22px 0 9px}.map{padding:4px;display:flex;gap:4px;height:106px}.tile{border:1px solid var(--edge);background:var(--pale);border-radius:7px;padding:8px 10px;display:flex;flex-direction:column;justify-content:space-between;font-size:13px;overflow:hidden;white-space:nowrap;min-width:0}.tile span{overflow:hidden;text-overflow:ellipsis}.tile strong{font-size:20px;font-weight:500;letter-spacing:-.4px}.dot{display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--c);margin-right:7px}.tabs{gap:2px;background:#ebeeeb;padding:3px;border-radius:8px}.tabs button{background:transparent;border:0;font-size:13px;padding:3px 10px;color:#676b67}.tabs button.on{background:white;color:#1d2520;box-shadow:0 1px 3px #0001}.chart{padding:14px 14px 9px}canvas{width:100%;height:104px;display:block;cursor:crosshair}.caption{font-size:12px;color:#686e6b;margin-top:8px;min-height:18px}.cols{display:grid;grid-template-columns:1.13fr 1fr;gap:18px}.entry{display:grid;grid-template-columns:1fr 20% 76px 54px;align-items:center;padding:8px 14px;font-size:13px}.entry+.entry{border-top:1px solid #eff0ee}.entry span:nth-last-child(-n+2){text-align:right}.track{background:#edf0ed;border-radius:5px;height:4px}.track i{display:block;background:var(--c);border-radius:5px;height:100%}.detail{padding:5px 15px}.detail .row{justify-content:space-between;padding:8px 0;border-bottom:1px solid #eef0ed;font-size:13px}.detail .row:last-child{border:0}.detail b{font-weight:600}.note{font-size:13px;color:#626964;padding:11px 14px;background:#f1f4f1;border-radius:8px;margin-top:10px}summary{cursor:pointer;margin-top:14px}details p{max-width:90ch;color:#575e59;font-size:13px;margin:7px 0}.brand{border:1px solid #b2c8bc;color:#226347;border-radius:5px;font-weight:650;font-size:12px;padding:2px 6px}#err{color:#a84422}#tip{position:fixed;pointer-events:none;background:#202923;color:#fff;padding:9px 13px;border-radius:7px;font-size:12px;white-space:pre-line;z-index:5;line-height:1.65}#app[hidden]{display:none}
+@media(max-width:760px){main{padding:15px}.cols{grid-template-columns:1fr;gap:0}.summary{grid-template-columns:repeat(2,1fr)}.summary>div{padding:10px 12px}.summary>div:nth-child(odd){border:0}.num{font-size:20px}.map{height:155px;display:grid;grid-template-columns:repeat(3,1fr)}.tile{padding:5px}.tile strong{font-size:16px}.entry{padding:8px;grid-template-columns:1fr 14% 64px 44px}.tabs button{padding:4px 8px}header .push{margin:0}header{gap:8px}.title{gap:6px}.row .push{margin-left:0}small,.muted{font-size:12px}}
+.focus{width:100%;display:flex;align-items:center;text-align:left;gap:14px;padding:8px 0;background:none;border:0;border-radius:10px}.focus:hover{background:#edf3ef}.focus:focus-visible{outline:2px solid #227459}.focus .ring{width:50px;height:50px;flex-shrink:0;mask:radial-gradient(circle,transparent 55%,#000 57%);background:conic-gradient(var(--tone,#2c735e) var(--p),#e0e5e1 0)}.headline{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.headline strong{font-size:26px;font-weight:600}.headline #ctx{white-space:nowrap}.focus #cache{display:block}.toggle{margin-left:auto;color:#216b54;font-weight:600;font-size:13px;white-space:nowrap}.toggle:after{content:"⌃";display:inline-block;margin-left:6px}.focus[aria-expanded=false] .toggle:after{transform:rotate(180deg)}.compact .cols,.compact #map,.compact #mapTitle,.compact details{display:none}.compact #summary{margin-bottom:10px}#hint{font-size:13px;line-height:1.55;border-left:3px solid var(--tone);padding:4px 11px;margin-top:12px;color:#4a514f}#hint:empty{display:none}#hint strong{font-weight:600}#stamp{font-size:12px}.summary .num{font-size:clamp(18px,3vw,24px)}
+@media(max-width:600px){main{padding:14px 12px}.focus{gap:9px}.focus .ring{width:42px;height:42px}.headline strong{font-size:21px}.headline{gap:6px}#ctx{font-size:12px}.toggle{font-size:12px}.summary>div{border-bottom:1px solid #f0f1ee}header{margin-bottom:10px}#stamp{order:5;width:100%}#csv{margin-left:auto;font-size:12px}.tabs{width:100%;display:flex;flex-wrap:wrap}.tabs button{flex:auto;font-size:12px}.num{letter-spacing:-.3px}.tile{min-height:60px}.map{height:auto;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:365px){.focus{flex-wrap:wrap}.toggle{margin-left:52px}.summary .num{font-size:17px}.entry{grid-template-columns:1fr 0 57px 39px;font-size:12px}}
+body.native{border-left:1px solid #dadedb;min-height:100vh;background:#f9faf8}.native main{padding:14px}.native #csv{display:none}.native header{margin-bottom:10px}.native #exit{margin-left:auto;border:0;background:transparent;font-size:21px;padding:0 6px}.native #exit:hover{background:#e5e9e5}.native #stamp{order:6;width:100%}.native .title{margin-top:16px}.native .summary{margin-top:12px}.native #control{padding:12px;margin:12px 0}.native #options{max-height:206px;overflow:auto}.native #options label{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid #eef0ed;font-size:13px}.native #options code{font-size:11px;color:#666;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100px}.native #options input{accent-color:#207858}.native #options small{margin-left:auto}.native #control button{font-size:12px}.native button:disabled{opacity:.5;cursor:default}.native #apply{background:#18624b;color:white}.native #actionInfo{font-size:13px;line-height:1.55}.native #control .row{gap:7px}.native #control h2{flex:1}.native #control p{margin:8px 0;color:#606460}.native #blocksMode{font-size:12px}
+[hidden]{display:none!important}
+:root{--surface:white;--line:#e4e6e5;--muted:#606963;--accent:#17694f;--wash:#edf5f1}
+body.native{background:var(--surface);border-color:var(--line)}
+.native main{padding:0 16px 22px}
+.native header{position:sticky;z-index:3;top:0;background:var(--surface);padding:10px 0 0;border:0;gap:6px;margin-bottom:8px}
+.native #stamp{order:4;flex:auto;width:auto;text-align:right;font-size:11px}
+.native #exit{order:5;margin:0 0 0 5px}
+.native .brand{font-size:11px}
+.native header strong{font-size:15px}
+#navigation{order:6;display:flex;width:100%;gap:16px;border-bottom:1px solid var(--line);margin-top:4px}
+#navigation button{border:0;background:none;color:var(--muted);font-size:13px;border-radius:0;padding:7px 2px 9px;border-bottom:2px solid transparent}
+#navigation button[aria-pressed=true]{color:var(--accent);border-color:currentColor;font-weight:600}
+.native .summary{margin-top:14px}.native .summary>div{padding:9px 13px}.native .summary>div:nth-child(-n+2){border-bottom:1px solid var(--line)}
+.native .num{font-size:20px}.native .tile{min-height:63px;padding:7px 9px}.native .meter{height:6px}
+.native #control{padding:0;border:none;overflow:visible}.native #options{max-height:none;overflow:visible}
+.native #options label{padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer;gap:9px}
+.native #options label:has(input:checked){background:var(--wash)}
+.native #options input{height:15px;width:15px;flex-shrink:0}
+.native #options label span{min-width:0;flex:auto}
+.native #options label strong{font-size:13px;font-weight:500;display:block}
+.native #options code{font:11px/1.5 Consolas,monospace;max-width:100%;display:block}
+.native #options label b{font-weight:550;white-space:nowrap;margin-right:4px}
+.native #options label small{display:block;text-align:right;font-weight:400}
+#actions{background:var(--surface);position:sticky;bottom:0;padding:10px 0;border-top:1px solid var(--line);z-index:2}
+#choices .row{margin:8px 0}
+#filter{width:100%;padding:7px 9px;border-radius:7px;border:1px solid var(--line);font:13px "Segoe UI";color:inherit;background:var(--surface)}
+#sort{margin-left:auto;font-size:12px}
+#control button{min-height:30px}
+#suggest button{color:var(--accent);background:var(--wash);border-color:transparent}
+#choices button:disabled{cursor:default}
+.native #control #actionInfo{margin:0 0 8px;color:inherit}
+#actionInfo:empty{display:none}
+.native #apply{margin-left:auto}.native #selection{font-size:12px}
+.native #control #forecast{padding:10px 12px;background:var(--wash);border-radius:8px;font-size:13px;line-height:1.55;margin-bottom:10px}
+#forecast strong{display:block;margin-bottom:3px}
+#app[data-view=overview] .economy,#app[data-view=overview] #control,#app[data-view=overview] details,#app[data-view=blocks] .overview,#app[data-view=blocks] .economy,#app[data-view=blocks] details,#app[data-view=blocks] .cols,#app[data-view=economy] .overview,#app[data-view=economy] #control{display:none!important}
+.native #more{cursor:default;pointer-events:none}.native #toggle{display:none}
+.native #chart{height:91px}
+.native #model{display:none}
+.native #hint{margin:10px 0 12px}.native .note{line-height:1.55}
+.native #err:not(:empty){padding:12px 0;font-size:13px}
+.native button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #378266;outline-offset:2px}
+@media(max-width:425px){.native main{padding:0 12px 16px}.native #stamp{width:100%;order:5;text-align:left}.native #exit{margin-left:auto;order:4}}
+@media(prefers-color-scheme:dark){
+:root{color-scheme:dark;--surface:#202020;--line:#383a39;--muted:#a9b0ad;--accent:#78d5aa;--wash:#213830}
+body,body.native,.panel,button,select,.tabs button.on,.native header{color:#ebedec;background:var(--surface)}
+small,.muted,summary,details p,.caption,.tabs button,.native #control p,.native #options code,#hint,.note{color:var(--muted)}
+.panel,button,select,header,.entry+.entry,.detail .row,.summary>div+div,.summary>div{border-color:var(--line)}
+.track,.tabs,.meter,.note,.focus:hover,.native #exit:hover{background:#303432}
+.pos,.toggle,.brand{color:var(--accent)}.neg,#err{color:#ffa481}.native #apply{background:#337d61}.native #options input{accent-color:#58bd97}
+}
+#app[data-view=blocks] #summary,#app[data-view=economy] #hint{display:none}
+.native .map .tile:last-child:nth-child(odd){grid-column:span 2}
+.native #options label{scroll-margin:170px 0}
+.native .meter b{background:currentColor}
+.native .focus{padding-bottom:0}
+.native #navigation button{white-space:nowrap}
+@media(max-width:350px){#navigation{gap:9px}#navigation button{font-size:12px}}
+#forecast label{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+#forecast label strong{margin:0 0 0 auto}
+#forecast input{width:72px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:inherit;font:inherit;padding:3px 6px}
+.native #actions{max-height:48vh;overflow:auto}
+#app:not([data-view=limits]) #limitsView,#app[data-view=limits]>:not(#limitsView){display:none!important}
+#navigation{gap:clamp(7px,3vw,16px);justify-content:space-between}
+#navigation button{font-size:clamp(11px,3.2vw,13px)}
+#limitsView .row{justify-content:space-between}
+#limitsView button,#scope{font-size:12px}
+#limitsView .quota{padding:10px 12px;margin-bottom:8px}
+.quota strong{font-size:17px;font-weight:600}
+.quota .track{height:6px;margin:10px 0}
+#modePanel{margin-top:12px}
+#modePanel table{font-size:clamp(11px,2.9vw,13px);border-collapse:collapse;width:100%;text-align:right}
+#modePanel td,#modePanel th{padding:9px 5px 2px;white-space:nowrap;font-weight:500}
+#modePanel th{border-bottom:1px solid var(--line);font-size:11px;color:var(--muted);padding-bottom:8px}
+#modePanel :is(td,th):first-child{text-align:left;padding-left:9px}
+#modePanel :is(td,th):last-child{padding-right:9px}
+#modePanel tr:nth-child(even) td{padding:1px 9px 8px;border-bottom:1px solid var(--line);font-size:11px;color:var(--muted);font-weight:400;white-space:normal}
+#modePanel tr:last-child td{border-bottom:none}
+@media(max-width:365px){#modePanel td,#modePanel th{padding-left:2px;padding-right:2px;font-size:10px}.native main{padding-inline:9px}}
+</style>
+<main><header><span class="brand">CCM</span><strong>Расход сессии</strong><select id="sessions" aria-label="Сессия" hidden></select><small class="push" id="stamp"></small><button id="exit" hidden aria-label="Закрыть панель">×</button><button id="csv">Скачать CSV</button><nav id="navigation" hidden><button data-view="overview">Обзор</button><button data-view="blocks">Блоки</button><button data-view="economy">Экономия</button><button data-view="limits">Лимиты</button></nav></header>
+<p id="err"></p><div id="app" hidden>
+<section id="limitsView">
+<div class="row title"><h2>Квота аккаунта</h2><button class="push" id="refreshLimits">Обновить</button></div><div id="windows"></div>
+<div class="row title"><h2 id="modeCost">По режимам</h2><select id="scope" aria-label="Источник отчёта">
+<option value="local">Этот чат</option><option value="gpt-6.3-astra">Astra 6.3 · 7 дней</option><option value="gpt-6.2-sol">Sol 6.2 · 7 дней</option></select></div>
+<p class="muted" id="modeInfo"></p>
+<div id="modePanel" class="panel"><table><thead><tr><th>Режим</th><th>Вход</th><th>Кэш</th><th>Запр./ч</th><th>Кр./запр.</th></tr></thead><tbody id="modesTable"></tbody></table></div>
+<div class="note">Вход и кредиты усреднены на запрос. Кэш — доля всех входных токенов. Активная минута учитывается для каждого чата с запросом в этом режиме. Стоимость рассчитана по Standard. Квота общая для аккаунта.</div></section>
+<button class="focus" id="more" aria-controls="groups totals saving map" aria-expanded="true" aria-label="Статистика контекста"><i class="ring" id="ring"></i><span><span class="headline"><strong id="percent"></strong><span id="ctx"></span></span><span class="muted" id="cache"></span></span><span class="toggle" id="toggle"></span></button>
+<small id="model"></small><div class="meter" id="meter"></div><div class="row muted" id="limit"></div>
+<div class="summary panel" id="summary"></div>
+<div id="hint"></div>
+<section id="control" class="panel" hidden><div class="row"><h2>Блоки контекста</h2><button id="power"></button></div><p id="stateInfo"></p>
+<div id="choices">
+<div class="row"><select id="blocksMode" aria-label="Видимость"><option value="hide">В контексте</option><option value="restore">Скрытые</option></select><select id="sort" aria-label="Сортировка"><option value="size">По размеру</option><option value="oldest">Сначала старые</option><option value="latest">Сначала новые</option></select></div>
+<input type="search" id="filter" placeholder="Номер, инструмент или ID" aria-label="Поиск по блокам">
+<div class="row" id="suggest"></div>
+<div id="options"></div>
+<div id="actions"><div id="forecast" hidden></div><p id="actionInfo" role="status"></p><div class="row"><span id="selection"></span><button id="clear" hidden>Сбросить</button><button id="cancel" hidden>Отменить</button><button id="preview">Оценить</button><button id="apply">Скрыть</button></div></div></div></section><div class="overview"><div class="row title" id="mapTitle"><h2>Чем занято окно</h2><small class="push">Оценка по последнему входу</small></div><div id="map" class="map panel"></div>
+<div class="row title"><h2>По запросам</h2><div class="tabs push" id="tabs"></div></div>
+<div class="panel chart"><canvas id="chart" aria-label="История расхода"></canvas><div class="caption row" id="caption"></div></div>
+</div><div class="cols"><section class="overview"><div class="title row"><h2>Контекст</h2><small class="push" id="count"></small></div><div class="panel" id="groups"></div></section>
+<section class="economy"><div class="title row"><h2>За всю сессию</h2><small class="push" id="turns"></small></div><div class="panel detail" id="totals"></div>
+<div id="spend" hidden><div class="title row"><h2>Куда ушли кредиты</h2><small class="push">Astra Standard</small></div><div class="panel detail" id="charges"></div></div>
+<div class="title row"><h2>Экономия CCM</h2><small class="push">Оценка в кредитах</small></div><div class="panel detail" id="saving"></div><div class="note" id="note"></div><div id="events"></div></section></div>
+<details><summary>Как считаются расход и экономия</summary>
+<p>Вход, кэш и выход взяты из журнала запросов этого чата. Рассуждения уже входят в выход. Для Astra Standard расчёт за миллион токенов использует 200 кредитов за новый вход, 10 за кэш и 1 000 за выход. Это расчёт по ставкам, а не баланс подписки.</p>
+<p>Для каждого запроса с учётом CCM считаем, сколько текста скрыто сверх коротких меток. При первом сокращении до отправки применяем ставку нового входа. На следующих шагах считаем, что этот текст сохранялся бы в кэше. Стоимость дополнительных ходов за дочитыванием входит в расход сессии. Оценка экономии не отделяет их от обычных запросов. При изменении набора блоков сравниваем фактический кэш с доступной частью предыдущего входа с поправкой на изменение размера. Разницу оцениваем по надбавке 190 кредитов за миллион токенов. Распознанные команды CCM учитываем как выход, новые служебные токены как вход, повторные как кэш. В основном сценарии весь дополнительный промах при изменении блоков относится к CCM. Второй сценарий допускает, что кэш пропал бы и без вмешательства. Это оценки при неизменных ответах. Другие причины сброса кэша, изменения ответов и альтернативное сжатие точно отделить нельзя.</p>
+<p>Состав окна приблизительный. Текст оценивается через o200k_base, файлы и терминал различаются по командам. Скрытые рассуждения, изображения и неразмеченные данные не реконструируются. Остаток входит в «Прочее». Если оценка превышает размер входа, доли нормируются. Сводка охватывает только этот чат.</p></details>
+</div></main><div id="tip" hidden></div>
+<script>
+const $=id=>document.getElementById(id), num=n=>n.toLocaleString('ru-RU'), k=n=>n>=1e6?(n/1e6).toFixed(2)+' млн':n>=1000?(n/1000).toFixed(1)+'k':num(n),pct=(n,d)=>d?(100*n/d).toFixed(2).replace('.',',')+'%':'—',cr=n=>(n||0).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:4}),fmt=n=>n===null?'—':(n>0?'+':'')+cr(n);
+const labels={ccm:['Управление CCM','#765cb3'],files:['Файлы','#5369d8'],terminal:['Терминал','#27825b'],calls:['Вызовы','#ba8832'],chat:['Сообщения','#8b65b8'],skills:['Навыки','#cd5089'],system:['Система','#54889b'],rules:['Правила','#b7663e'],catalog:['Инструменты','#5479a8'],tools:['Ответы сервисов','#327c7d'],other:['Прочее','#88918e']};
+let data, mode=0, bars=[], selected=null;
+function pairs(id,rows){$(id).innerHTML=rows.map(([a,b])=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>').join('')}
+function fold(compact){
+ $('app').classList.toggle('compact',compact);$('more').setAttribute('aria-expanded',String(!compact));$('toggle').textContent=compact?'Подробнее':'Свернуть'
+}
+fold(document.documentElement.hasAttribute('data-panel'))
+$('more').onclick=()=>{fold(!$('app').classList.contains('compact'));draw()}
+function render(d){
+ data=d;$('app').hidden=false;$('err').textContent='';let t=d.total,r=d.rows.at(-1),i=r[0],lim=d.limit||i,P=100*i/lim,S=d.net;
+ $('app').style.setProperty('--tone',d.threshold&&i>=d.threshold*.92?'#bc5633':i>=200000?'#b68421':'#267758')
+ $('hint').textContent=!d.threshold?'':i>=d.threshold?'Достигнут порог штатного сжатия.':i>=230000?'Сохранить сводку и проверить, какой вывод уже не нужен.':i>=200000?'Пора сравнить выгоду от очистки с потерей кэша.':i>=150000?'Стоит проверить кэш. Пока можно сохранить текущее окно.':'До плановой проверки кэша ещё '+k(150000-i)+' токенов.'
+ $('stamp').textContent=d.updated+' · '+d.id;$('model').textContent=d.model;
+ $('percent').textContent=d.limit?Math.round(P)+'%':'—';$('ring').style.setProperty('--p',P+'%');$('ctx').textContent=k(i)+' / '+(d.limit?k(lim):'—');$('cache').textContent='Кэш последнего входа '+pct(r[1],i)
+ $('limit').textContent=d.threshold?'Автосжатие при '+k(d.threshold)+' · '+(d.threshold>i?'осталось '+k(d.threshold-i):'порог достигнут'):'Порог автосжатия не задан'
+ let g=Object.entries(d.groups).filter(a=>a[1]>0).sort((a,b)=>b[1]-a[1])
+ $('meter').innerHTML=g.map(([a,v])=>'<i style="background:'+labels[a][1]+';width:'+v/lim*100+'%"></i>').join('')+(d.threshold&&d.limit?'<b style="left:'+Math.min(100,d.threshold/lim*100)+'%"></b>':'')
+ let tiles=g.length>6?[...g.slice(0,5),['rest',g.slice(5).reduce((a,b)=>a+b[1],0)]]:g
+ labels.rest=['Остальное','#879187']
+ $('map').innerHTML=tiles.map(([a,v])=>{let [l,c]=labels[a];return '<div class="tile" style="flex:'+Math.max(9,v/i*100)+';--c:'+c+';--edge:'+c+'40;--pale:'+c+'12"><span title="'+l+'"><i class="dot"></i>'+l+'</span><span><strong>'+(v/i<.01?'&lt;1':Math.round(v/i*100))+'%</strong> <small>'+k(v)+'</small></span></div>'}).join('')
+ $('groups').innerHTML=g.map(([a,v])=>'<div class="entry" style="--c:'+labels[a][1]+'"><span><i class="dot"></i>'+labels[a][0]+'</span><div class="track"><i style="width:'+100*v/i+'%"></i></div><span>'+num(v)+'</span><span class="muted">'+(v/i<.01?'&lt;1':Math.round(v/i*100))+'%</span></div>').join('')
+ $('count').textContent=num(i)+' токенов';$('turns').textContent=num(d.rows.length)+' запр.'
+ let rate=S!==null&&t.base/1e6+S>0?pct(S,t.base/1e6+S):'—'
+ $('summary').innerHTML=[['Всего токенов',k(t.input+t.output),'Вход и выход'],['Из кэша',pct(t.cached,t.input),k(t.cached)+' токенов'],['Расход · оценка',d.standard?cr(t.cost/1e6):'—','Кредиты Standard'],['Эффект CCM ≈',fmt(S),S===null?'Нет замеров':rate+' за период учёта']].map(([l,v,b],j)=>'<div><small>'+l+'</small><div class="num '+(j===3&&S?(S>0?'pos':'neg'):'')+'">'+v+'</div><small>'+b+'</small></div>').join('')
+ pairs('totals',[['Вход без кэша',num(t.input-t.cached)],['Вход из кэша',num(t.cached)],['Выход',num(t.output)],['В том числе рассуждения',num(t.reasoning)],...(t.prefixInput?[['Повторное использование входа ≈',pct(t.prefixCovered,t.prefixInput)]]:[]),['Сжатий',d.compacts],...(t.hideBatches?[['Групповых и одиночных скрытий',num(t.hideBatches)],['Скрыто блоков за сессию',num(t.hiddenOutputs)],['Новый вход сразу после скрытий',k(t.firstCold)+' ток.']]:[]),...(d.streak!=null?[['Запросов с последнего сжатия',num(d.streak)],['Максимум без сжатия',num(d.longest)]]:[]),...(t.timed?[['Подготовка CCM · среднее',(t.ccmUs/t.timed/1000).toFixed(1)+' мс']]:[]),...(t.autoRecalls?[['Возвратов из истории',num(t.autoRecalls)],['Найдено фрагментов',num(t.recallLines)],['Добавлено из истории',num(t.recallTokens)+' ток.']]:[]),...(t.shortened?[['Сокращено ответов',num(t.excerpts||0)],...(t.focused?[['Подобрано по запросу',num(t.focused)]]:[]),['Упрощено заголовков',num(t.headers||0)],['Чтений через recall',num(t.recalls||0)],['Пропущено без повторов','≈ '+k(t.briefTokens)+' токенов']]:[])])
+ $('spend').hidden=!d.standard;
+ if(d.standard){
+  const charge=v=>cr2(v/1e6)+' · '+pct(v,t.cost);
+  pairs('charges',[['Новый вход',charge((t.input-t.cached)*200)],['Повторный вход из кэша',charge(t.cached*10)],['Ответы и рассуждения',charge(t.output*1000)]])
+ }
+ pairs('saving',S===null?[['Сопоставимых запросов',t.tracked||0]]:[['Запросов с учётом CCM',t.tracked],['Пропущенный вход',fmt((t.removed*10+(t.firstPass||0)*190)/1e6)],['Потеря кэша',fmt(-t.loss*190/1e6)],['Управление CCM',fmt(-t.service/1e6)],['Без CCM · сценарий',cr(t.base/1e6+S)],['С CCM за период',cr(t.base/1e6)],['Исключено запросов',t.excluded||0],['Если кэш пропал бы и без CCM',fmt(d.upper)]])
+ $('note').textContent=S===null?(d.standard?'Нет сопоставимых замеров CCM. Расход сессии доступен, экономию до запуска учёта восстановить нельзя.':'Нет единой ставки Astra Standard. Показаны токены.'):(S<0?'Очистка пока не окупилась. ':S>0?'Расчётная экономия с учётом кэша. ':'Нет чистой экономии. ')+num(t.loss)+' токенов повторной обработки.'+(d.projected?' После расчётного порога сжатия сравнение приостановлено до нового окна.':'')
+ if(t.prefixInput)$('note').textContent+=' Повторное использование — доля предыдущего входа, которую мог покрыть кэш следующего запроса в том же окне.';
+ if(t.hideBatches)$('note').textContent+=' Новый вход после скрытия включает и новые данные задачи. Для оценки срока окупаемости в истории весь этот вход считается потерей кэша.';
+ if(t.autoRecalls)$('note').textContent+=' CCM возвращает по точным фразам и именам до четырёх фрагментов из истории чата за запрос. Их объём учтён в расходе.';
+ if(t.shortened)$('note').textContent+=' Объём до отправки оценён по размеру текста. Оригиналы доступны через blocks.py recall. Команды recall учитываются по распознанным вызовам. Для полного вывода команды добавьте комментарий CCM_FULL.';
+ if(d.payback)$('note').textContent+=' При прежнем выборе и прогретом кэше до окупаемости ещё ≈ '+num(d.payback)+' запр.';
+ const events=$('events'); events.replaceChildren();
+ if(d.events?.length){
+   const h=document.createElement('h2');h.className='title';h.textContent='Последние изменения';events.append(h);
+   for(const e of d.events.slice(-6).reverse()){
+     const line=document.createElement('div');line.className='note';line.textContent='#'+e.request+' · скрыто '+e.added+' · возвращено '+e.restored+' · повторно ≈ '+k(e.loss)+(e.warmPayback?' · до '+num(e.warmPayback)+' запр. при прогретом кэше':'');events.append(line)
+   }
+ }
+ draw()
+}
+</script>
+<script>
+const modes=['Всего','Добавлено','Кэш','Кредиты','Скрыто','Эффект CCM'],colors=['#5466c7','#31825e','#227963','#a76f26','#7164b1','#27825b'];
+function val(r,j){return [r[0],r[0]-(data.rows[j-1]?.[0]||0),100*r[1]/Math.max(1,r[0]),r[5],r[3],r[7]][mode]}
+function draw(){
+ if(!data||!$('chart').clientWidth)return
+ $('tabs').innerHTML=modes.map((l,i)=>((i===3&&!data.standard)||(i===5&&data.net===null))?'':'<button data-i="'+i+'" class="'+(mode===i?'on':'')+'">'+l+'</button>').join('')
+ const c=$('chart'),w=c.clientWidth,h=c.clientHeight,scale=devicePixelRatio,ctx=c.getContext('2d')
+ c.width=w*scale;c.height=h*scale;ctx.scale(scale,scale)
+ let values=data.rows.map(val),lo=Math.min(0,...values),hi=Math.max(.001,...values),span=hi-lo
+ let step=w/values.length,y=v=>4+(hi-v)*(h-8)/span
+ ctx.fillStyle=matchMedia('(prefers-color-scheme:dark)').matches?'#383a39':'#e7eae6';for(let j=6;j<h;j+=12)for(let x=2;x<w;x+=9)ctx.fillRect(x,j,1.3,1.3)
+ values.forEach((v,j)=>{if(v===null)return;ctx.fillStyle=v<0?'#bb5537':colors[mode];ctx.fillRect(step*j+Math.max(0,(step-32)/2),y(0),Math.max(.7,Math.min(32,step*.78)),y(v)-y(0))})
+ const unit=x=>x==null?'—':mode===2?x.toFixed(2)+'%':mode===3||mode===5?cr(x):k(x)
+ $('caption').innerHTML='<span>#1 · '+unit(values[0])+'</span><span class="push">'+(hi<.01&&mode===4?'Нет скрытых блоков':'Пик '+unit(Math.max(...values)))+'</span><span style="margin-left:auto">#'+values.length+' · '+unit(values.at(-1))+'</span>'
+}
+$('tabs').onclick=e=>{if(e.target.dataset.i){mode=+e.target.dataset.i;draw()}}
+$('chart').onpointermove=e=>{let b=e.target.getBoundingClientRect(),j=Math.min(data.rows.length-1,Math.max(0,Math.floor((e.clientX-b.x)/b.width*data.rows.length))),r=data.rows[j],tip=$('tip');tip.hidden=false;tip.textContent='#'+(j+1)+'   '+new Date(r[6]+'Z').toLocaleTimeString('ru-RU')+'\nВход  '+num(r[0])+'\nКэш  '+pct(r[1],r[0])+'\nВыход  '+num(r[2])+'\nСкрыто  '+num(r[3])+'\nПотеря кэша  '+num(r[4])+(data.standard&&r[7]!=null?'\nЭффект с начала учёта  '+fmt(r[7]):'')+(data.standard?'\nКредиты  '+cr(r[5]):'');tip.style.left=Math.min(e.clientX+10,innerWidth-tip.offsetWidth-6)+'px';tip.style.top=Math.max(2,e.clientY-tip.offsetHeight-10)+'px'}
+$('chart').onpointerleave=()=>$('tip').hidden=true
+onresize=draw
+$('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeffЗапрос;UTC;Вход;Из кэша;Выход;Скрыто оценка;Потеря кэша оценка;Кредиты Standard;Эффект CCM накопительно\r\n',data.rows.map((r,j)=>[j+1,r[6],...r.slice(0,5),data.standard?String(r[5]).replace('.',','):'',data.standard&&r[7]!=null?String(r[7]).replace('.',','):''].join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='CCM-'+data.id+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+const native=window.ccmPanel;
+let chosen=new Set(),busy=false,blockData,reading=false,approved='',confirmOff=false;
+const pending=()=>blockData.blocks.some(x=>x.pending);
+let account={},accountBusy=false;
+const msk=ts=>new Date(ts*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+function renderLimits(){
+ if(!data)return;
+ const now=Date.now()/1000, slots=new Map();
+ for(const w of [...(data.windows||[]),...(account.windows||[])]){
+    if(w.ts>(slots.get(w.minutes)?.ts||0))slots.set(w.minutes,w)
+ }
+ const host=$('windows');host.replaceChildren();
+ for(const w of [...slots.values()].sort((a,b)=>b.minutes-a.minutes)){
+   const box=document.createElement('div'),title=document.createElement('div'),n=document.createElement('strong'),when=document.createElement('small'),bar=document.createElement('div'),fill=document.createElement('i');
+   box.className='panel quota';title.className='row';
+   const label=w.minutes===10080?'Неделя':w.minutes===300?'5 часов':num(w.minutes)+' мин.';
+   title.append(label);title.append(n);n.className='push';
+   n.textContent=w.reset<=now?'Ждём замер':num(Math.max(0,100-w.used))+'% осталось';
+   when.textContent='Замер '+msk(w.ts)+' · сброс '+msk(w.reset)+' МСК';
+   bar.className='track';fill.style.width=Math.max(0,Math.min(100,100-w.used))+'%';fill.style.background=w.used>90?'#c46245':'var(--accent)';
+   bar.append(fill);box.append(title);if(w.reset>now)box.append(bar);box.append(when);host.append(box)
+ }
+ if(!slots.size)host.textContent='Ждём первый замер квоты Codex.';
+ const model=$('scope').value,local=model==='local',order=['low','medium','high','xhigh','max','persistent'];
+ const list=(local?data.modes||[]:(account.modes||[]).filter(r=>r.model===model)).slice();
+ list.sort((a,b)=>order.indexOf(a.effort)-order.indexOf(b.effort));
+ const body=$('modesTable');body.replaceChildren();
+ for(const r of list){
+   const tr=document.createElement('tr');
+   const name=({low:'Low',medium:'Medium',high:'High',xhigh:'XHigh',max:'Max',persistent:'Persistent'})[r.effort]||'—';
+   const cells=[name,k(r.i/r.n),pct(r.k,r.i),r.minutes?num(Math.round(r.n*60/r.minutes)):'—',r.cost==null?'—':cr2(r.cost/r.n)];
+   for(const v of cells){const td=document.createElement('td');td.textContent=v;tr.append(td)}
+   const more=document.createElement('tr'),note=document.createElement('td');note.colSpan=5;
+   note.textContent=(local?r.model.replace('gpt-','')+' · ':'')+num(r.n)+' запр. · '+num(r.minutes)+' акт. мин.'+(r.cost==null?'':' · '+cr2(r.cost)+' кр.');
+   more.append(note);body.append(tr,more)
+ }
+ $('modePanel').hidden=!list.length;
+ $('modeInfo').textContent=local?'Только этот чат за всю сессию.':accountBusy?'Обновляю данные…':account.last?'Все чаты и субагенты · 7 суток. Последний запрос '+msk(account.last)+' МСК.':'Нет данных Codex Monitor. Доступна статистика чата.';
+ if(!list.length&&!accountBusy&&account.last)$('modeInfo').textContent+=' Нет запросов в этой выборке.';
+ $('modeCost').textContent=local&&data.standard?'Чат · '+cr2(data.total.cost/1e6)+' кр. Standard':'По режимам';
+}
+function cr2(n){return n.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})}
+async function refreshLimits(){
+ if(accountBusy||!native||$('app').dataset.view!=='limits')return;
+ accountBusy=true;$('refreshLimits').disabled=true;renderLimits();
+ try{account=await native.request('limits')}catch{account={}}
+ finally{accountBusy=false;$('refreshLimits').disabled=false;renderLimits()}
+}
+$('scope').onchange=renderLimits;
+$('refreshLimits').onclick=refreshLimits;
+function selectView(name){
+ $('app').dataset.view=name;
+ for(const b of $('navigation').children)b.setAttribute('aria-pressed',String(b.dataset.view===name));
+ window.scrollTo(0,0);draw();if(name==="limits")refreshLimits();
+}
+function resetChoice(clear=true){
+ if(clear)chosen.clear();
+ approved='';confirmOff=false;$('forecast').hidden=true;$('actionInfo').textContent='';
+}
+function actions(){
+ const restoring=$('blocksMode').value==='restore',disabled=busy||pending();
+ $('selection').textContent=chosen.size?'Выбрано '+chosen.size:'Нет выбора';
+ $('apply').textContent=restoring?'Вернуть':'Скрыть';
+ $('preview').hidden=restoring;
+ $('apply').disabled=disabled||!chosen.size||(!restoring&&approved!==blockData.revision);
+ $('preview').disabled=disabled||!chosen.size;
+ $('clear').hidden=!chosen.size;
+ $('cancel').hidden=!pending();
+ $('power').textContent=blockData.enabled?(confirmOff?'Подтвердить':'Отключить'):blockData.off?'Включить':'Индексировать';
+ for(const id of ['clear','cancel','power','blocksMode','sort','filter'])$(id).disabled=busy;
+}
+function controls(v){
+ if(blockData&&blockData.revision!==v.revision){
+   if(chosen.size){resetChoice(false);$('actionInfo').textContent='Индекс обновился. Проверьте выбор.'}
+   confirmOff=false;
+ }
+ blockData=v;
+ const restoring=$('blocksMode').value==='restore',blocks=v.blocks.filter(t=>t.hidden===restoring);
+ $('choices').hidden=!v.enabled||!v.blocks.length;
+ $('stateInfo').textContent=!v.enabled?(v.off?'CCM отключён для этого чата.':'Индекс появится после запроса через CCM Native.'):!v.blocks.length?'Пока нет текстовых результатов инструментов.':pending()?'Изменения запланированы на следующий запрос.':('Доступно '+blocks.length+' из '+v.blocks.length+'. Размер указан в токенах, приблизительно.');
+ for(const id of chosen)if(!blocks.some(b=>b.id===id&&!b.pending&&(restoring||!b.protected)))chosen.delete(id);
+ $('suggest').replaceChildren();
+ if(!restoring&&!pending()){
+   v.options.forEach((opt,i)=>{
+     let b=document.createElement('button');
+     b.textContent=(i?'Больше места':'Меньше потерь')+' · '+k(opt.saved);
+     b.disabled=busy;
+     b.onclick=()=>{resetChoice();chosen=new Set(opt.ids);$('filter').value='';controls(v);request('preview')};
+     $('suggest').append(b);
+   });
+ }
+ $('suggest').hidden=!$('suggest').childElementCount;
+ const options=$('options'),scroll=options.scrollTop;
+ options.replaceChildren();
+ const term=$('filter').value.trim().toLowerCase();
+ if($('sort').value==='size')blocks.sort((a,b)=>b.gain-a.gain);
+ if($('sort').value==='latest')blocks.reverse();
+ for(const b of blocks){
+  const name=b.label||labels[b.kind]?.[0]||'Инструмент';
+  const flag=b.pending?'Ожидает':b.focused?'По запросу':b.shortened?'Сокращён':b.protected?'Защищён':b.duplicate?'Повтор':b.recent?'Недавний':b.age?'−'+num(b.age)+' запр.':'';
+  if(term&&!(name+' '+labels[b.kind]?.[0]+' '+flag+' '+b.id+' №'+b.number).toLowerCase().includes(term))continue;
+  const line=document.createElement('label'),cb=document.createElement('input'),code=document.createElement('code'),
+        text=document.createElement('span'),title=document.createElement('strong'),size=document.createElement('b'),small=document.createElement('small');
+  cb.type='checkbox';cb.disabled=busy||pending()||(!restoring&&b.protected);cb.checked=chosen.has(b.id);
+  cb.onchange=()=>{
+   resetChoice(false);
+   if(cb.checked&&chosen.size>=100){cb.checked=false;$('actionInfo').textContent='В одном действии можно выбрать до 100 блоков.'}
+   cb.checked?chosen.add(b.id):chosen.delete(b.id);actions()
+  };
+  title.textContent=name+' · №'+b.number;
+  code.textContent=b.id;code.title=b.id;
+  text.append(title,code);size.textContent='≈ '+k(b.gain);small.textContent=flag;size.append(small);
+  line.append(cb,text,size);options.append(line)
+ }
+ if(!options.childElementCount)options.textContent=term?'Совпадений нет.':restoring?'Скрытых блоков нет.':'Нет доступных блоков.';
+ options.scrollTop=scroll;actions()
+}
+async function request(op){
+ if(busy||!blockData)return;
+ if(reading){
+   const revision=blockData.revision;
+   await reading;
+   if(busy||revision!==blockData.revision)return;
+ }
+ busy=true;controls(blockData);
+ try{
+ const reply=await native.request(op,['enable','disable','cancel'].includes(op)?[]:[...chosen]);
+ if(reply.error){resetChoice(false);$('actionInfo').textContent=reply.error;return}
+ if(op==='preview'){
+   const q=reply.forecast;
+   const box=$('forecast'),heading=document.createElement('strong');
+   heading.textContent='Освободится ≈ '+k(q.saved)+' · останется ≈ '+k(q.left);
+   let msg='Повторная обработка ≈ '+k(q.lost)+'. ';
+   if(q.model){
+      msg+='До порога без изменений ≈ '+num(q.horizon)+' запр. Рост ≈ '+k(q.model[1])+' за запрос.';
+      if(q.model[5])msg+=' При проверке порога движок может насчитать на ≈ '+k(q.model[5])+' больше.';
+   }else if(q.steps){
+      msg+='Без учёта сжатия окупаемость ≈ '+num(q.steps)+' запр.';
+   }else msg+='Окупаемость неизвестна.';
+   if(q.coldSteps)msg+=' Если весь оставшийся вход придётся обработать заново, на окупаемость потребуется ≈ '+num(q.coldSteps)+' запросов с тёплым кэшем.';
+   box.replaceChildren(heading,document.createTextNode(msg));box.hidden=false;
+   if(q.steps){
+     const scenario=document.createElement('label'),input=document.createElement('input'),result=document.createElement('strong');
+     input.setAttribute('aria-label','Оставшиеся запросы');input.type='number';input.min=1;input.max=10000;input.step=1;input.value=Math.min(q.horizon_calls||q.horizon||10,10000);
+     const breakdown=document.createElement('div');
+     const modelCost=(n,saved,lost)=>{
+       let [used,growth,limit,reset,output,reserve=0]=q.model,full=0,compact=0,times=0,x=Math.max(0,used-saved);
+       for(let j=0;j<n;j++){
+         const next=x+growth,warm=Math.max(0,x-(j?0:lost)),charge=warm*10+(next-warm)*200;
+         if(next+reserve>=limit){
+           times++;compact+=charge+1000*output;full+=reset*200;x=reset
+         }else{full+=charge;x=next}
+       }
+       return {times,total:(full+compact)/1e6,compact:compact/1e6}
+     };
+     input.oninput=()=>{
+       const n=input.valueAsNumber;
+       if(!input.value||!input.validity.valid){result.textContent='—';breakdown.textContent='';return}
+       let delta=(q.saved*n-19*q.lost)/1e5;
+       if(q.model){
+         const a=modelCost(n,0,0),b=modelCost(n,q.saved,q.lost);
+         delta=a.total-b.total;
+         breakdown.textContent='Оставить ≈ '+cr2(a.total)+' кр. · скрыть ≈ '+cr2(b.total)+' кр. Сжатий '+a.times+' → '+b.times+' (≈ '+cr2(a.compact)+' → '+cr2(b.compact)+' кр.). Учтён новый вход после сжатия. '+(q.observed?'По прошлым сжатиям.':'До первого замера размер нового окна приблизительный, выход сжатия не учтён.');
+         $('actionInfo').textContent=delta<=0?'Дешевле оставить блоки.':'Оценка Astra Standard без обычных ответов. Проверьте содержимое блоков.'
+       }
+       result.textContent=fmt(delta)+' кр.'; result.className=delta>=0?'pos':'neg';
+     };
+     scenario.append('За ',input,' запр. ',result);box.append(scenario,breakdown);
+     input.oninput();
+   }
+   approved=q.saved?reply.revision:'';
+   if(!q.model)$('actionInfo').textContent=!q.saved?'Выбор не освобождает место.':q.net<0?'До сжатия затраты могут не окупиться.':blockData.cooling?'Кэш ещё прогревается.':'Проверьте, что результаты больше не нужны.';
+ }else{
+   resetChoice();
+   $('actionInfo').textContent=op==='cancel'?'Изменения отменены.':op==='disable'?'Фильтр отключён.':op==='enable'?'Индекс запрошен.':'Принято. Проверьте после следующего ответа.';
+ }
+ }catch{resetChoice(false);$('actionInfo').textContent='Не удалось выполнить действие. Обновите список.'}
+ finally{busy=false;controls(blockData);if(op!=='preview'||!approved)await load()}
+}
+if(native){
+ document.body.classList.add('native');$('exit').hidden=false;$('exit').onclick=()=>native.close();
+ $('navigation').hidden=false;$('more').tabIndex=-1;
+ $('navigation').onclick=e=>{if(e.target.dataset.view)selectView(e.target.dataset.view)};
+ selectView('overview');setInterval(refreshLimits,60000);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')native.close()});
+ $('power').onclick=()=>{
+  if(blockData.enabled&&!confirmOff){
+    confirmOff=true;$('actionInfo').textContent='Отключение вернёт все скрытые блоки в следующий запрос. Нажмите ещё раз для подтверждения.';actions();return
+  }
+  request(blockData.enabled?'disable':'enable')
+ };
+ $('blocksMode').onchange=()=>{resetChoice();$('filter').value='';controls(blockData)};
+ $('filter').oninput=$('sort').onchange=()=>controls(blockData);
+ $('clear').onclick=()=>{resetChoice();controls(blockData)};
+ $('cancel').onclick=()=>request('cancel');
+ $('preview').onclick=()=>request('preview');$('apply').onclick=()=>request($('blocksMode').value);
+}
+async function load(){
+ if(native){
+   if(reading||busy)return;reading=native.request('status');
+   try{const v=await reading;if(v.unchanged){$('err').textContent='';return}if(v.error){$('err').textContent=v.error;return}
+   render(v);if($('app').dataset.view==='limits')renderLimits();$('control').hidden=false;controls(v);
+   $('navigation').children[1].textContent='Блоки'+(v.blocks.length&&innerWidth>360?' · '+v.blocks.length:'');
+   if(v.off)$('hint').textContent='CCM отключён для этого чата.';
+   else if(v.cooling)$('hint').textContent='Выбор блоков недавно изменился. Дайте кэшу прогреться.';
+   else if(v.horizon!=null){
+     const n=v.rows.at(-1)[0],ceiling=v.threshold||350000;
+     const action=n>=Math.min(230000,ceiling*.92)?'Сохраните сводку. ':n>=Math.min(200000,ceiling*.8)?'Сравните варианты очистки. ':'';
+     $('hint').textContent=action+'До сжатия ≈ '+num(v.horizon)+' запр. при росте на '+k(v.growth)+' токенов за запрос.';
+   }
+   if(!v.enabled||!v.blocks.length)$('control').append($('actionInfo'));else $('actions').insertBefore($('actionInfo'),$('actions').querySelector('.row'))
+
+   }catch{$('err').textContent='Статистика временно недоступна.'}finally{reading=false}
+   return
+ }
+
+ try{const id=$('sessions').value||'0';const r=await fetch('data/'+id,{cache:'no-store'});if(!r.ok)throw Error();const v=await r.json();if(!$('sessions').options.length){v.sessions.forEach((s,j)=>$('sessions').add(new Option(s,j)));$('sessions').hidden=v.sessions.length<2}
+ if(v.error){$('err').textContent=v.error;$('app').hidden=true;return}
+ if(id===($('sessions').value||'0')){if((!v.standard&&mode===3)||(mode===5&&v.net===null))mode=0;render(v)}
+ }catch{$('err').textContent='Обновление недоступно. Запустите панель CCM заново.'}}
+$('sessions').onchange=load
+if(window.snapshot)render(window.snapshot);else if(native||location.protocol.startsWith('http')){load();setInterval(load,7000)}
+</script></html>
