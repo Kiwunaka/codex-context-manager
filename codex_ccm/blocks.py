@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -10,7 +11,7 @@ from uuid import UUID
 
 sys.stdout.reconfigure(encoding="utf-8")
 parser = argparse.ArgumentParser(
-    epilog="retire ID ... [--steps N] [--dry-run] releases explicitly reviewed, completed plain file reads, including shortened reads. Keep unresolved evidence. Restore brings the original back."
+    epilog="read FILE[@START-END] ... batches up to 8 UTF-8 files from the current workspace. retire ID ... [--steps N] [--dry-run] releases explicitly reviewed, completed plain file reads, including shortened reads. Keep unresolved evidence. Restore brings the original back."
 )
 parser.add_argument(
     "command",
@@ -22,6 +23,7 @@ parser.add_argument(
         "list",
         "search",
         "recall",
+        "read",
         "hide",
         "retire",
         "restore",
@@ -55,6 +57,53 @@ if args.offset is not None and (
     parser.error("Use recall ID --offset BYTES")
 if args.steps is not None and not 1 <= args.steps <= 10000:
     parser.error("Use 1..10000 steps.")
+if args.command == "read":
+    if not 1 <= len(args.ids) <= 8:
+        parser.error("Use read FILE[@START-END] ... with 1 to 8 files.")
+    workspace = Path.cwd().resolve()
+    selections = []
+    for arg in args.ids:
+        spec = re.fullmatch(r"(.+?)@(\d{1,9})-(\d{1,9})", arg)
+        target, start, end = (
+            (spec[1], int(spec[2]), int(spec[3])) if spec else (arg, 1, None)
+        )
+        path = (workspace / target).resolve()
+        if (
+            not path.is_relative_to(workspace)
+            or not path.is_file()
+            or start < 1
+            or (end is not None and end < start)
+        ):
+            parser.error(
+                "Expected a file under the working directory and a valid range."
+            )
+        if path.stat().st_size > 8 * 1024 * 1024:
+            parser.error("File exceeds 8 MiB. Use a targeted search.")
+        selections.append((path, start, end))
+    print("[CCM: batched file excerpts, line numbers are 1-based]")
+    for path, start, end in selections:
+        print(f"--- {path.relative_to(workspace)}")
+        budget = 12000 // len(selections)
+        try:
+            with path.open(encoding="utf-8-sig") as src:
+                for i, line in enumerate(src, 1):
+                    if i < start:
+                        continue
+                    if end is not None and i > end:
+                        break
+                    row = f"{i} {line.rstrip(chr(10))}"
+                    if len(row) + 1 > budget:
+                        if i == start:
+                            print(row[:budget], "[line truncated, use targeted search]")
+                        else:
+                            print(f"[continued at line {i}]")
+                        break
+                    print(row)
+                    budget -= len(row) + 1
+        except (OSError, UnicodeError) as error:
+            parser.error(str(error))
+    raise SystemExit
+
 if not os.environ.get("CODEX_THREAD_ID"):
     parser.error("Run from the target Codex thread.")
 tid = str(UUID(os.environ["CODEX_THREAD_ID"]))
@@ -203,12 +252,51 @@ report = json.loads(index.read_bytes())
 rows = report["rows"] if isinstance(report, dict) else report
 if not isinstance(report, dict):
     parser.error("Use a current CCM engine and wait for the next request.")
-from codex_ccm.planner import analyze, batches, forecast, payback  # noqa: E402 (load tokenizer only for indexed operations)
+if report.get("version") == 12 and args.command == "plan" and not args.all:
+    from codex_ccm.usage import threshold_for
+
+    limit = threshold_for(root.parent) or 350000
+    if max(report["input"], report["used"]) < min(100000, 0.8 * limit):
+        print(f"Context {report['used']}/{limit}. Keep cache. No review needed.")
+        raise SystemExit
+
+from codex_ccm.planner import adaptive_batch, analyze, batches, forecast, retirement  # noqa: E402 (load tokenizer only for indexed operations)
 
 plan = analyze(root.parent, tid, report)
 if args.command in ("plan", "preview"):
     used, total, cached = (plan[k] for k in ("used", "input", "cached"))
-    if args.command == "plan" and not args.all and report.get("version") in (10, 11):
+    if args.command == "plan" and plan["adaptive"]:
+        selected, budget = adaptive_batch(plan, args.steps)
+        if args.all:
+            print("Batch independent reads with read FILE@START-END FILE2@START-END.")
+        print(
+            f"Context {used}/{plan['threshold'] or 350000}, cached {cached}/{total}. Reserve 32 recent and recalled outputs."
+        )
+        if used >= min(230000, 0.92 * (plan["threshold"] or 350000)):
+            print("Save handoff if continuing.")
+        if selected:
+            print(
+                f"{len(selected)} reads, ~{budget['saved']} tokens, payback ~{budget['steps']} requests (cold {budget['coldSteps']})."
+            )
+            if budget["defer"]:
+                print("Keep cache.", budget["reason"] or "No gain.")
+            else:
+                print(
+                    "Review with plan --all. Only retire verified obsolete IDs together using --steps N."
+                )
+            if args.all:
+                print("Candidates", *(b["id"] for b in selected))
+        else:
+            print("No older eligible reads.")
+        if not args.all and (
+            selected or used < min(200000, 0.8 * (plan["threshold"] or 350000))
+        ):
+            raise SystemExit
+    if (
+        args.command == "plan"
+        and not args.all
+        and report.get("version") in (10, 11, 12)
+    ):
         threshold = plan["threshold"] or 350000
         print(f"Context {used}/{threshold}, cached {cached}/{total}.", end=" ")
         if used < min(200000, 0.8 * threshold):
@@ -313,13 +401,15 @@ if args.command in ("plan", "preview"):
             )
         elif plan["cooling"]:
             print("Recent changes. Let the cache warm up before editing again.")
-        elif used < min(200000, 0.8 * ceiling):
+        elif used < min(100000 if plan["adaptive"] else 200000, 0.8 * ceiling):
             print("Review only. Preserve the reusable prefix.")
         options = batches(plan, args.steps)
         if not options:
             print("No older large eligible results.")
         else:
-            print("Check relevance. Last 3 visible results reserved. B supplements A.")
+            print(
+                f"Check relevance. Last {32 if plan['adaptive'] else 3} visible results reserved. B supplements A."
+            )
             for label, v in zip(["A", "A+B"], options):
                 describe(label, v)
             if plan["horizon"] and all(not v["net"] or v["net"] < 0 for v in options):
@@ -348,7 +438,7 @@ if args.command == "list":
         if not wanted.issubset(info):
             parser.error("Unknown output in this window.")
         ordered = [r for r in ordered if r[0] in wanted]
-    elif not args.all and report.get("version") in (10, 11) and len(ordered) > 12:
+    elif not args.all and report.get("version") in (10, 11, 12) and len(ordered) > 12:
         ordered.sort(
             key=lambda r: (
                 info[r[0]]["protected"] or info[r[0]]["recent"],
@@ -373,7 +463,13 @@ if args.command == "list":
             else "visible",
             b["kind"],
             "duplicate" if b["duplicate"] else "",
-            "protected" if b["protected"] else "recent" if b["recent"] else "",
+            "recalled"
+            if b["recalled"]
+            else "protected"
+            if b["protected"]
+            else "recent"
+            if b["recent"]
+            else "",
         )
     raise SystemExit
 if args.command != "cancel" and (
@@ -390,7 +486,7 @@ if args.command == "retire":
         b["recent"] or b["hidden"] or not b["retirable"] for b in chosen
     ):
         parser.error("Use older, completed, reviewed file reads only.")
-    budget = payback(plan, chosen, args.steps)
+    budget = retirement(plan, chosen, args.steps)
     print(
         json.dumps(
             dict(
@@ -400,6 +496,7 @@ if args.command == "retire":
                 payback=budget["steps"],
                 coldSteps=budget["coldSteps"],
                 defer=budget["defer"],
+                reason=budget.get("reason"),
             )
         )
     )
@@ -407,12 +504,18 @@ if args.command == "retire":
         raise SystemExit
     if budget["defer"]:
         parser.error(
-            "Keep the cache: insufficient work left to recover the estimated cost."
+            "Keep the cache: "
+            + (
+                budget.get("reason")
+                or "insufficient work left to recover the estimated cost."
+            )
         )
     hidden.update(args.ids)
 elif args.command == "hide":
     if any(b["protected"] and b["id"] in args.ids for b in plan["blocks"]):
-        parser.error("Keep approvals, errors, shortened and multimodal outputs.")
+        parser.error(
+            "Keep approvals, errors, recalled, shortened and multimodal outputs."
+        )
     if args.steps:
         try:
             budget = forecast(plan, args.ids, args.steps)
@@ -445,7 +548,7 @@ if (
     parser.error(
         "Selection changed since the last request. Wait for the next step and review list."
     )
-if report.get("version") in (5, 6, 7, 8, 9, 10, 11):
+if report.get("version") in (5, 6, 7, 8, 9, 10, 11, 12):
     # Pair token estimates with the actual byte lengths from this engine snapshot.
     sizes = {
         b["id"]: [b["size"], b["gain"]]

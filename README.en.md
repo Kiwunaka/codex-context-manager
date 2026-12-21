@@ -14,6 +14,10 @@ Quit Microsoft Store Codex Desktop, run the installer, then use **Codex + CCM** 
 
 ## Results and limitations
 
+**v12 source build.** One live Astra Medium development run with 550k tokens of background code used 68.51 estimated Standard credits with v12, 75.79 with v11.2 and 161.01 with CCM off. Each passed all 44 checks. Four short runs per variant averaged 9.05, 8.18 and 9.48 credits respectively. Initial instruction sizes varied across runs. [Method and caveats](benchmarks/README.md#v12) · [All 15 runs](benchmarks/data/v12-development.csv)
+
+### Earlier trials
+
 In one persistent GPT-6.3 Astra Medium thread, a test driver presented 1,900 short code-reading tasks and 100 delayed checks of protected markers. It batched model-approved removals four times, hiding 1,750 tool outputs. The run reached **2,000 requests without native compaction**. Peak input was 230,155 tokens, with native compaction configured at 350,000. All 100 protected markers were recovered. This measures a guided workload with short answers. It does not establish how long autonomous development will run.
 
 **99.683% of input tokens came from cache.** The run used an estimated 3,416.846 Standard credits. No matching 2,000-request baseline was run. The cache hit rate alone cannot establish savings.

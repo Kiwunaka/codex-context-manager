@@ -356,6 +356,7 @@ try:
         items = []
         for key, out in samples.items():
             cmd = {
+                "preview": "cat.exe preview.log",
                 "explicit": "cat.exe a.log # CCM_FULL",
                 "web": "tools.web__run({})",
             }.get(key, "rg.exe queue")
@@ -399,6 +400,20 @@ try:
         for key in ("failed", "error", "keep", "web", "nested", "localized", "raised"):
             assert first[key].endswith(samples[key].split("Output:\n")[1])
         assert check(5) == first
+        # A re-read expands only the new result. A changed file remains eligible
+        # for selection as usual even when the command itself was identical.
+        more = []
+        for key, text in [("repeat", raw), ("changed", raw + "new data\n")]:
+            more.extend(
+                [dict(items[0], call_id=key), dict(items[1], call_id=key, output=text)]
+            )
+            samples[key] = text
+        send("thread/inject_items", 8, threadId=tid, items=more)
+        wait(8)
+        second = check(9)
+        assert second.pop("repeat") == raw
+        assert "bytes omitted." in second.pop("changed")
+        assert second == first
         off = int(re.search("--offset ([0-9]+)", first["preview"])[1])
         fragment = sp.check_output(
             [

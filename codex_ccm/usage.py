@@ -55,6 +55,8 @@ def describe_call(x):
         args,
     ):
         return "ccm"
+    if re.search(r"\b(?:blocks\.py|codex_ccm\.blocks|ccm-blocks\.exe)\s+read\b", args):
+        return "files"
     if name in (
         "exec",
         "exec_command",

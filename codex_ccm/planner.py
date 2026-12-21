@@ -78,7 +78,29 @@ DIAGNOSTIC = re.compile(
 )
 
 
+def read_command(item, adaptive):
+    """Recognize one literal command. Do not interpret JavaScript or shell expressions."""
+    if item.get("name") == "exec_command":
+        try:
+            cmd = json.loads(item.get("arguments", "{}")).get("cmd")
+            return cmd if isinstance(cmd, str) else None
+        except (ValueError, AttributeError, TypeError):
+            return None
+    if adaptive and item.get("name") == "exec":
+        match = re.fullmatch(
+            r"""\s*text\(\s*\(?await\s+tools\.exec_command\(\s*\{\s*["']?cmd["']?\s*:\s*"""
+            r"""(["'])([^"'\r\n]+)\1\s*\}\s*\)\)?(?:\.output)?\s*\)\s*;?\s*""",
+            item.get("input") or "",
+        )
+        if match:
+            return match[2]
+    return None
+
+
 def analyze(home, tid, report):
+    adaptive = report.get("version") == 12
+    recalled = set()
+    reads = {}
     rows = report["rows"]
     shortened = report.get("shortened", {})
     current = {r[0] for r in rows}
@@ -109,6 +131,19 @@ def analyze(home, tid, report):
     for entry in lines(log) if log else ():
         kind = entry["type"]
         item = entry.get("payload") or {}
+        if adaptive and kind == "response_item":
+            if item.get("name") == "ccm_recall":
+                recalled.update(
+                    re.findall(r"^\[([\w-]+)\] ", content(item.get("output")), re.M)
+                )
+            elif item.get("type") in ("function_call", "custom_tool_call"):
+                call = item.get("input") or item.get("arguments") or ""
+                recalled.update(
+                    re.findall(
+                        r"\b(?:blocks\.py|codex_ccm\.blocks|ccm-blocks\.exe)\s+recall\s+([\w-]+)\b",
+                        call,
+                    )
+                )
         if kind == "compacted":
             if last is not None:
                 compact_outputs.append(last_output)
@@ -118,6 +153,8 @@ def analyze(home, tid, report):
             before.clear()
             annotations.clear()
             seen.clear()
+            recalled.clear()
+            reads.clear()
         elif kind == "token_usage_record":
             rid = item.get("response_id")
             if rid:
@@ -141,19 +178,25 @@ def analyze(home, tid, report):
             ann = annotations.setdefault(key, {})
             if item.get("type") in ("function_call", "custom_tool_call"):
                 ann["kind"] = describe_call(item)
-                if item.get("name") == "exec_command":
-                    try:
-                        cmd = json.loads(item.get("arguments", "{}")).get("cmd", "")
-                    except (ValueError, AttributeError):
-                        cmd = ""
-                    # Only plain read-only commands can retire a clipped excerpt.
+                cmd = read_command(item, adaptive)
+                if cmd:
                     ann["read_only"] = bool(
-                        isinstance(cmd, str)
-                        and re.fullmatch(
+                        re.fullmatch(
                             r"(?:cat|head|tail)(?:\.exe)? (?:-n [0-9]+ )?[\w./:\\-]+",
                             cmd,
                         )
+                        or adaptive
+                        and re.fullmatch(
+                            r"(?:ccm-blocks\.exe|python -I -m codex_ccm\.blocks) read(?: [\w./:\\@-]+){1,8}",
+                            cmd,
+                        )
                     )
+                    if adaptive:
+                        source = re.sub(r"\s+#\s*CCM_FULL\s*$", "", cmd)
+                        if source in reads:
+                            recalled.update((reads[source], key))
+                        elif ann["read_only"]:
+                            reads[source] = key
                 ann["label"] = action_label(item)
                 if item.get("name") in (
                     "request_user_input",
@@ -213,19 +256,22 @@ def analyze(home, tid, report):
                 if last is not None:
                     before[key] = last
     blocks = []
-    v5 = report.get("version") in (5, 6, 7, 8, 9, 10, 11)
+    v5 = report.get("version") in (5, 6, 7, 8, 9, 10, 11, 12)
     total = last if v5 and last is not None else report["input"]
     used = total if v5 and last is not None else report["used"]
     cached = last_cached if v5 and last is not None else report["cached"]
     masked = any(r[2] for r in rows)
     visible = {r[0] for r in rows if not r[2]}
-    recent = set([r[0] for r in rows if not r[2]][-3:])
+    reserve_count = 32 if adaptive else 3
+    recent = set([r[0] for r in rows if not r[2]][-reserve_count:])
     for n, (key, size, hidden, suffix) in enumerate(rows, 1):
         a = annotations.get(key, {})
         clipped = key in shortened and not a.get("header_only")
         estimate = a.get("length") != size or clipped
         count = (
-            shortened[key][1] // 4
+            a["tokens"]
+            if adaptive and clipped and a.get("length") == size
+            else shortened[key][1] // 4
             if clipped
             else size // 4
             if estimate
@@ -254,14 +300,16 @@ def analyze(home, tid, report):
                 duplicate=a.get("duplicate") in visible,
                 shortened=clipped,
                 retirable=bool(
-                    report.get("version") == 11
+                    report.get("version") in (11, 12)
+                    and key not in recalled
                     and a.get("finished_read")
                     and not a.get("protected")
                     and a.get("length") == size
                     and a.get("request", requests) < requests
                 ),
                 focused=key in report.get("focused", {}),
-                protected=bool(a.get("protected")) or clipped,
+                recalled=key in recalled,
+                protected=bool(a.get("protected")) or clipped or key in recalled,
                 gain=gain,
                 tail=tail,
                 estimated=estimate,
@@ -287,6 +335,7 @@ def analyze(home, tid, report):
     compact_output = round(median(compact_outputs[-3:])) if compact_outputs else 0
     return dict(
         blocks=blocks,
+        adaptive=adaptive,
         used=used,
         cached=cached,
         input=total,
@@ -350,6 +399,45 @@ def payback(plan, batch, remaining):
         coldSteps=cold_steps,
         defer=defer,
     )
+
+
+def retirement(plan, batch, remaining):
+    """Charge one cache rebuild for the selected reads, in original order."""
+    result = payback(plan, batch, remaining)
+    if not plan.get("adaptive"):
+        return result
+    limit = plan["threshold"] or 350000
+    reason = None
+    if plan["used"] < 0.92 * limit:
+        if plan["used"] < min(100000, 0.8 * limit):
+            reason = "small context"
+        elif plan["cooling"]:
+            reason = "prefix warming up"
+        elif result["saved"] < 50000:
+            reason = "wait for 50k eligible tokens"
+        elif remaining is None:
+            reason = "supply --steps N"
+        elif result["defer"]:
+            reason = "insufficient payback"
+    result["reason"] = reason
+    result["defer"] |= bool(reason)
+    return result
+
+
+def adaptive_batch(plan, remaining):
+    # Start near the end to retain the longest possible cached prefix.
+    batch = []
+    saved = 0
+    for b in reversed(plan["blocks"]):
+        if b["retirable"] and not (b["recent"] or b["hidden"]) and b["gain"]:
+            batch.append(b)
+            saved += b["gain"]
+            if saved >= 50000:
+                break
+    if not batch:
+        return [], None
+    batch.reverse()
+    return batch, retirement(plan, batch, remaining)
 
 
 def forecast(plan, keys, remaining=None):

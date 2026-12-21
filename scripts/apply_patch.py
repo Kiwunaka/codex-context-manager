@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 BASE = "9776d3c2ab8e0f822058177ea4db70103e76fcd6"
-PATCH = Path(__file__).resolve().parents[1] / "patches" / "ccm-v11.patch"
+PATCH = Path(__file__).resolve().parents[1] / "patches" / "ccm-v12.patch"
 
 
 def main():

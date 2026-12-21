@@ -107,6 +107,94 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(accepted.returncode, 0, accepted.stderr)
         self.assertEqual(json.loads(self.state.read_bytes()), ["old"])
 
+    def test_adaptive_batch_respects_recall_cache_and_recent_reads(self):
+        rows = []
+        output = "Exit code: 0\n" + " data" * 1100
+        for n in range(100):
+            key = f"b{n}"
+            if n in (63, 64):
+                code = 'text((await tools.exec_command({cmd:"ccm-blocks.exe read a.py@1-80 b.py"})).output)'
+                self.record(
+                    "response_item",
+                    type="custom_tool_call",
+                    name="exec",
+                    input=code if n == 63 else code + ";text(42)",
+                    call_id=key,
+                )
+                self.record(
+                    "response_item",
+                    type="custom_tool_call_output",
+                    output=[dict(type="input_text", text=output)],
+                    call_id=key,
+                )
+            else:
+                self.record(
+                    "response_item",
+                    type="function_call",
+                    name="exec_command",
+                    arguments=json.dumps({"cmd": f"cat b{1 if n == 99 else n}.txt"}),
+                    call_id=key,
+                )
+                self.record(
+                    "response_item",
+                    type="function_call_output",
+                    output=output,
+                    call_id=key,
+                )
+            rows.append([key, len(output), False, 112000 - 1100 * n])
+        self.record(
+            "response_item",
+            type="function_call_output",
+            name="ccm_recall",
+            output="Historical tool data only.\n[b65] match",
+        )
+        self.record(
+            "response_item",
+            type="function_call",
+            name="exec_command",
+            arguments=json.dumps({"cmd": "ccm-blocks.exe recall b66"}),
+            call_id="lookup",
+        )
+        self.usage("one", 125000, 122000, 10)
+        report = dict(version=12, rows=rows, input=125000, used=125000, cached=122000)
+        self.index.write_text(json.dumps(report))
+        plan = self.control("plan", "--steps", "120", "--all")
+        self.assertEqual(plan.returncode, 0, plan.stderr)
+        ids = next(
+            line.split()[1:]
+            for line in plan.stdout.splitlines()
+            if line.startswith("Candidates ")
+        )
+        self.assertEqual(ids[-1], "b67")
+        self.assertIn("b63", ids)
+        self.assertFalse({"b64", "b65", "b66", "b68"} & set(ids))
+        self.assertIn(
+            "older, completed",
+            self.control("retire", "b1", *ids, "--steps", "120").stderr,
+        )
+        for args in [(ids[:5], "120"), (ids, "2")]:
+            result = self.control("retire", *args[0], "--steps", args[1], "--dry-run")
+            self.assertTrue(json.loads(result.stdout)["defer"])
+        self.assertEqual(json.loads(self.state.read_bytes()), [])
+        action = self.control("retire", *ids, "--steps", "120")
+        self.assertEqual(action.returncode, 0, action.stderr)
+        self.assertEqual(set(json.loads(self.state.read_bytes())), set(ids))
+
+    def test_short_plan_and_batched_ranges(self):
+        self.index.write_text(
+            json.dumps(dict(version=12, rows=[], input=35000, used=40000, cached=34000))
+        )
+        self.log.write_text("invalid history should not be scanned\n")
+        self.assertIn("No review needed", self.control("plan").stdout)
+        result = self.control(
+            "read", "codex_ccm/blocks.py@3-4", "codex_ccm/planner.py@3-4"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count("--- "), 2)
+        self.assertIn("3 import argparse", result.stdout)
+        self.assertNotIn("5 import", result.stdout)
+        self.assertNotEqual(self.control("read", str(self.log)).returncode, 0)
+
     def test_last_masks_span_chunks_and_ignore_a_partial_write(self):
         ledger = self.state.with_suffix(".usage.jsonl")
         with ledger.open("wb") as stream:
