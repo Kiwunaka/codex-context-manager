@@ -203,7 +203,7 @@ report = json.loads(index.read_bytes())
 rows = report["rows"] if isinstance(report, dict) else report
 if not isinstance(report, dict):
     parser.error("Use a current CCM engine and wait for the next request.")
-from codex_ccm.planner import analyze, batches, forecast  # noqa: E402 (load tokenizer only for indexed operations)
+from codex_ccm.planner import analyze, batches, forecast, payback  # noqa: E402 (load tokenizer only for indexed operations)
 
 plan = analyze(root.parent, tid, report)
 if args.command in ("plan", "preview"):
@@ -229,7 +229,7 @@ if args.command in ("plan", "preview"):
             print(
                 "Reviewed obsolete file excerpts only: retire ID ... --steps N --dry-run. Set N to remaining requests. Keep unresolved evidence."
             )
-        options = batches(plan)
+        options = batches(plan, args.steps)
         if not options:
             print("No older eligible large outputs.")
             raise SystemExit
@@ -238,8 +238,11 @@ if args.command in ("plan", "preview"):
             print(
                 f"{label} {len(v['ids'])} outputs, free ~{v['saved']}, cache loss ~{v['lost']}, payback {v['steps'] or '?'} requests (cold {v.get('coldSteps') or '?'}), net {net}."
             )
-        if used < 0.92 * threshold and all(
-            v["net"] is not None and v["net"] <= 0 for v in options
+        if used < 0.92 * threshold and (
+            plan["cooling"]
+            or all(
+                v["defer"] or (v["net"] is not None and v["net"] <= 0) for v in options
+            )
         ):
             print("Keep cache. No list needed. Details: plan --all.")
         else:
@@ -277,6 +280,8 @@ if args.command in ("plan", "preview"):
             print(
                 f"If the surviving prefix is completely cold: ~{v['coldSteps']} warm requests to recover."
             )
+        if v["defer"]:
+            print("Keep the cache. This selection fails the payback check.")
         if "without" in v:
             a, b = v["without"], v["with_edit"]
             print(
@@ -310,7 +315,7 @@ if args.command in ("plan", "preview"):
             print("Recent changes. Let the cache warm up before editing again.")
         elif used < min(200000, 0.8 * ceiling):
             print("Review only. Preserve the reusable prefix.")
-        options = batches(plan)
+        options = batches(plan, args.steps)
         if not options:
             print("No older large eligible results.")
         else:
@@ -385,32 +390,22 @@ if args.command == "retire":
         b["recent"] or b["hidden"] or not b["retirable"] for b in chosen
     ):
         parser.error("Use older, completed, reviewed file reads only.")
-    saved = sum(b["gain"] for b in chosen)
-    lost = max(0, chosen[0]["tail"] - saved)
-    payback = (19 * lost + saved - 1) // saved if saved else None
-    cold = max(0, plan["used"] - saved)
-    cold_steps = (19 * cold + saved - 1) // saved if saved else None
-    # The server may reuse much less than the locally unchanged prefix.
-    # With a known short horizon and ample room, budget a cold first request.
-    room = plan["used"] < 0.92 * (plan["threshold"] or 350000)
-    fits = plan["horizon"] is None or (args.steps or 0) < plan["horizon"]
-    needed = max(payback, cold_steps) if saved and fits else payback
-    defer = not saved or bool(args.steps and room and needed > args.steps)
+    budget = payback(plan, chosen, args.steps)
     print(
         json.dumps(
             dict(
                 blocks=len(chosen),
-                estimatedTokens=saved,
-                estimatedCold=lost,
-                payback=payback,
-                coldSteps=cold_steps,
-                defer=defer,
+                estimatedTokens=budget["saved"],
+                estimatedCold=budget["lost"],
+                payback=budget["steps"],
+                coldSteps=budget["coldSteps"],
+                defer=budget["defer"],
             )
         )
     )
     if args.dry_run:
         raise SystemExit
-    if defer:
+    if budget["defer"]:
         parser.error(
             "Keep the cache: insufficient work left to recover the estimated cost."
         )
@@ -418,6 +413,15 @@ if args.command == "retire":
 elif args.command == "hide":
     if any(b["protected"] and b["id"] in args.ids for b in plan["blocks"]):
         parser.error("Keep approvals, errors, shortened and multimodal outputs.")
+    if args.steps:
+        try:
+            budget = forecast(plan, args.ids, args.steps)
+        except ValueError as ex:
+            parser.error(str(ex))
+        if budget["defer"]:
+            parser.error(
+                "Keep the cache: insufficient work left to recover the estimated cost."
+            )
     hidden.update(args.ids)
 elif args.command == "cancel":
     hidden = {row[0] for row in rows if row[2]}

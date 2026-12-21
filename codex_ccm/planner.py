@@ -39,15 +39,60 @@ def action_label(item):
             return label
 
 
+def recent_masks(path):
+    # A long thread repeats the full mask in every ledger row. Read backwards
+    # until four valid records, tolerating a partial UTF-8 write at EOF.
+    if not path.exists():
+        return []
+    masks = []
+    with path.open("rb") as f:
+        pos = f.seek(0, 2)
+        carry = b""
+        while pos:
+            size = min(pos, 65536)
+            pos -= size
+            f.seek(pos)
+            chunks = (f.read(size) + carry).split(b"\n")
+            if pos:
+                carry = chunks.pop(0)
+            for raw in reversed(chunks):
+                if not raw:
+                    continue
+                try:
+                    record = json.loads(raw)
+                except (json.JSONDecodeError, UnicodeDecodeError):
+                    continue
+                masks.append({key for key, _ in record["hidden"]})
+                if len(masks) == 4:
+                    return masks
+    return masks
+
+
+DIAGNOSTIC = re.compile(
+    r"(?im)^[ \t]*(?:error:(?!\s+[a-zA-Z_]\w*(?:\.\w+)*,\s*$)|failed (?!\s*=)|warning:|"
+    r"traceback |permission denied|access denied|fatal:|approval required|process running|script running|"
+    r"ошибка:|требуется подтверждение|test result: failed|script failed|panicked at|"
+    r"(?:exit code:?|process exited with code)\s*-?[1-9]\d*)"
+    r'|"(?:exit_code|exitcode|returncode)"\s*:\s*"?-?[1-9]\d*'
+    r"|^[ \t]*(?!except )[\w.]+(?:Error|Exception):"
+)
+
+
 def analyze(home, tid, report):
     rows = report["rows"]
     shortened = report.get("shortened", {})
     current = {r[0] for r in rows}
     ledger = home / "ccm" / (tid + ".usage.jsonl")
-    last_masks = deque(
-        (set(k for k, _ in r["hidden"]) for r in lines(ledger)), maxlen=4
-    )
-    cooling = any(a != b for a, b in zip(last_masks, list(last_masks)[1:]))
+    last_masks = recent_masks(ledger)
+    cooling = any(a != b for a, b in zip(last_masks, last_masks[1:]))
+    size_file = home / "ccm" / (tid + ".sizes")
+    known = json.loads(size_file.read_bytes()) if size_file.exists() else {}
+    gains = {
+        key: known[key][1]
+        for key, n, hidden, _ in rows
+        if hidden and key in known and known[key][0] == n
+    }
+    responses = set()
     before, annotations = {}, {}
     seen = {}
     requests = 0
@@ -74,6 +119,11 @@ def analyze(home, tid, report):
             annotations.clear()
             seen.clear()
         elif kind == "token_usage_record":
+            rid = item.get("response_id")
+            if rid:
+                if rid in responses:
+                    continue
+                responses.add(rid)
             requests += 1
             now = item["usage"]["input_tokens"]
             last_cached = item["usage"]["cached_input_tokens"]
@@ -115,6 +165,11 @@ def analyze(home, tid, report):
                 "function_call_output",
                 "custom_tool_call_output",
             ):
+                # Preserve the measured gain for hidden items. They are never
+                # candidates for a second edit and cannot affect visible duplicates.
+                if key in gains and base is not None:
+                    ann["request"] = requests
+                    continue
                 out = item.get("output")
                 text = content(out)
                 if isinstance(out, list) and any(
@@ -122,10 +177,7 @@ def analyze(home, tid, report):
                     for p in out
                 ):
                     ann["protected"] = True
-                if re.search(
-                    r"(?im)^(?:process exited with code|exit code:?)\s*-?[1-9]\d*|^Traceback \(most recent call last\)",
-                    text[:1200],
-                ):
+                if DIAGNOSTIC.search(text):
                     ann["protected"] = True
                 if text:
                     ann["finished_read"] = bool(
@@ -136,10 +188,6 @@ def analyze(home, tid, report):
                                 "Exit code: 0\n",
                                 "Process exited with code 0\n",
                             )
-                        )
-                        and not re.search(
-                            r"(?im)^\s*(?:error:(?!\s+[a-zA-Z_]\w*(?:\.\w+)*,\s*$)|failed (?!\s*=)|warning:|traceback |permission denied|access denied|fatal:|approval required|process running|script running|exit code:?\s*[1-9]|process exited with code [1-9])",
-                            text,
                         )
                     )
                     ann["request"] = requests
@@ -183,7 +231,11 @@ def analyze(home, tid, report):
             if estimate
             else a["tokens"]
         )
-        gain = max(0, count - tokens(f"[CCM: output {key} hidden]"))
+        if key in gains:
+            gain = gains[key]
+            estimate = False
+        else:
+            gain = max(0, count - tokens(f"[CCM: output {key} hidden]"))
         prefix = before.get(key)
         # When masks already exist, old absolute offsets can describe a larger window.
         tail = max(0, min(total, suffix - max(0, used - total)))
@@ -279,6 +331,27 @@ def project(
     )
 
 
+def payback(plan, batch, remaining):
+    saved = sum(b["gain"] for b in batch)
+    lost = max(0, batch[0]["tail"] - saved)
+    left = max(0, plan["used"] - saved)
+    steps = max(1, math.ceil(19 * lost / saved)) if saved and plan["input"] else None
+    cold_steps = math.ceil(19 * left / saved) if steps else None
+    # With ample space, budget for a possible full cache miss before compact.
+    room = plan["used"] < 0.92 * (plan["threshold"] or 350000)
+    fits = plan["horizon"] is None or (remaining or 0) < plan["horizon"]
+    needed = max(steps, cold_steps) if steps and fits else steps
+    defer = not saved or bool(remaining and room and (not needed or needed > remaining))
+    return dict(
+        saved=saved,
+        lost=lost,
+        left=left,
+        steps=steps,
+        coldSteps=cold_steps,
+        defer=defer,
+    )
+
+
 def forecast(plan, keys, remaining=None):
     keys = set(keys)
     batch = [
@@ -288,18 +361,11 @@ def forecast(plan, keys, remaining=None):
     ]
     if not keys or len(batch) != len(keys):
         raise ValueError("Select visible text outputs only.")
-    saved = sum(b["gain"] for b in batch)
-    lost = max(0, batch[0]["tail"] - saved)
-    steps = max(1, math.ceil(19 * lost / saved)) if saved and plan["input"] else None
+    budget = payback(plan, batch, remaining)
+    saved, lost, steps = budget["saved"], budget["lost"], budget["steps"]
     horizon = plan["horizon"]
-    left = max(0, plan["used"] - saved)
-    cold_steps = math.ceil(19 * left / saved) if steps else None
     reply = dict(
-        saved=saved,
-        left=left,
-        lost=lost,
-        steps=steps,
-        coldSteps=cold_steps,
+        **budget,
         horizon=horizon,
         estimated=any(b["estimated"] for b in batch),
         net=(saved * horizon - 19 * lost) / 1e5 if horizon and steps else None,
@@ -371,7 +437,7 @@ def choose_batch(plan, eligible, remaining, *, protect_next=False):
     return best
 
 
-def batches(plan):
+def batches(plan, remaining=None):
     # Return exactly the IDs used for each forecast, never a partial shortlist.
     candidates = [
         b
@@ -389,7 +455,7 @@ def batches(plan):
     ids = []
     for b in reversed(candidates):
         ids.insert(0, b["id"])
-        f = forecast(plan, ids)
+        f = forecast(plan, ids, remaining)
         if f["saved"] >= min(8000, wanted):
             options.append(dict(ids=ids.copy(), **f))
         if f["saved"] >= wanted:

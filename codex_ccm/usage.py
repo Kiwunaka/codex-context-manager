@@ -1,5 +1,6 @@
 """Read-only session accounting. Never serve transcripts or command strings."""
 
+import heapq
 import json
 import os
 import re
@@ -22,11 +23,11 @@ def tokens(text):
 
 def lines(path):
     if path.exists():
-        with path.open(encoding="utf-8") as f:
+        with path.open("rb") as f:
             for line in f:
                 try:
                     yield json.loads(line)
-                except json.JSONDecodeError:
+                except (json.JSONDecodeError, UnicodeDecodeError):
                     continue
 
 
@@ -90,12 +91,16 @@ def calculate(path, home=None, *, include_limits=False):
     # identical masks and estimate each marker just once per report.
     ledger = {}
     markers = {}
-    previous_mask = []
+    previous_mask = None
+    mask_ids = {}
+    last_mask = None
+    deductions = Counter()
     for record in lines(home / "ccm" / (tid + ".usage.jsonl")):
         mask = record.get("hidden", [])
         if mask != previous_mask:
             previous_mask = mask
-        record["hidden"] = previous_mask
+            mask_ids = dict(mask)
+        record["hidden"] = mask_ids
         ledger[record["id"]] = record
     cats = Counter()
     calls = {}
@@ -126,12 +131,13 @@ def calculate(path, home=None, *, include_limits=False):
     pending = []
 
     def track(x):
-        nonlocal overhead, control_output
+        nonlocal overhead, control_output, last_mask
         k = x.get("type", "")
         key = x.get("call_id")
         if k == "message":
-            for part in x.get("content", []):
-                t = part.get("text", "")
+            parts = x.get("content") or []
+            for part in [parts] if isinstance(parts, str) else parts:
+                t = part if isinstance(part, str) else part.get("text", "")
                 if not t:
                     continue
                 group = "chat"
@@ -173,6 +179,8 @@ def calculate(path, home=None, *, include_limits=False):
                 return
             if key in short_ids and (header := header_delta(text)):
                 headers[key] = header
+            if last_mask and key in last_mask:
+                last_mask = None
             sizes[key] = count
             cats[calls.get(key, "tools")] += count
             if key in handling:
@@ -194,6 +202,7 @@ def calculate(path, home=None, *, include_limits=False):
             cats.clear()
             calls.clear()
             sizes.clear()
+            last_mask = None
             headers.clear()
             handling.clear()
             longest = max(longest, streak)
@@ -264,15 +273,19 @@ def calculate(path, home=None, *, include_limits=False):
                 streak += 1
             if meta and meta.get("ccmUs") is not None and meta["ccmUs"] > 0:
                 total.update(ccmUs=meta["ccmUs"], timed=1)
-            ids = dict(meta["hidden"]) if meta else {}
+            ids = meta["hidden"] if meta else {}
+            # New visible results don't change the cost of already hidden ones.
+            if ids is not last_mask:
+                deductions.clear()
+                for key, size in ids.items():
+                    if key not in markers:
+                        markers[key] = tokens(f"[CCM: output {key} hidden]")
+                    diff = max(0, sizes.get(key, size // 4) - markers[key])
+                    deductions[calls.get(key, "tools")] += diff
+                last_mask = ids
             lastcats = cats.copy()
-            saved = 0
-            for key, size in ids.items():
-                if key not in markers:
-                    markers[key] = tokens(f"[CCM: output {key} hidden]")
-                diff = max(0, sizes.get(key, size // 4) - markers[key])
-                saved += diff
-                lastcats[calls.get(key, "tools")] -= diff
+            lastcats.subtract(deductions)
+            saved = sum(deductions.values())
             brief = meta.get("shortened", {}) if meta else {}
             fresh_brief = 0
             for key, (original, kept) in brief.items():
@@ -300,11 +313,12 @@ def calculate(path, home=None, *, include_limits=False):
             # Compare only adjacent requests with a known mask, in the same window and model.
             comparable = bool(meta and prev and prev[3] and model == prev[4])
             changed = comparable and (
-                prev[1] != ids or bool(prior_brief - brief.keys())
+                (prev[1] is not ids and prev[1] != ids)
+                or bool(prior_brief - brief.keys())
             )
             if comparable:
                 total.update(prefixInput=prev[0], prefixCovered=min(prev[0], c))
-                added = len(ids.keys() - prev[1].keys())
+                added = 0 if ids is prev[1] else len(ids.keys() - prev[1].keys())
                 if added:
                     total.update(hideBatches=1, hiddenOutputs=added, firstCold=i - c)
             prior_brief = set(brief)
@@ -466,25 +480,32 @@ def latest(path):
 
 
 def recent():
-    paths = sorted((HOME / "sessions").glob("*/*/*/rollout-*.jsonl"), reverse=True)[:80]
+    def modified(p):
+        try:
+            return p.stat().st_mtime_ns
+        except OSError:
+            return 0
+
+    paths = heapq.nlargest(
+        80, (HOME / "sessions").glob("*/*/*/rollout-*.jsonl"), key=modified
+    )
     tid = os.getenv("CODEX_THREAD_ID")
     if tid and not any(p.stem.endswith(tid) for p in paths):
         paths += list((HOME / "sessions").glob("*/*/*/*" + tid + ".jsonl"))
     items = []
     for p in paths:
-        if p.stat().st_size > 128 * 1024**2:
-            continue
-        with p.open("rb") as f:
-            try:
+        try:
+            with p.open("rb") as f:
                 meta = json.loads(f.readline())["payload"]
-            except (ValueError, KeyError):
-                continue
+            timestamp = latest(p)
+        except (OSError, ValueError, KeyError):
+            continue
         if (
             meta.get("originator") == "ccm_test"
             or "subagent" in str(meta.get("source", "")).lower()
         ):
             continue
-        items.append((latest(p), p))
+        items.append((timestamp, p))
     items.sort(
         key=lambda t: (bool(tid and t[1].stem.endswith(tid)), t[0]), reverse=True
     )
@@ -546,7 +567,12 @@ def serve(items):
                     p = items[idx][1]
                 try:
                     stat = p.stat()
-                    tag = (stat.st_size, stat.st_mtime_ns)
+                    ledger = HOME / "ccm" / (p.stem[-36:] + ".usage.jsonl")
+                    tag = (
+                        stat.st_size,
+                        stat.st_mtime_ns,
+                        ledger.stat().st_mtime_ns if ledger.exists() else None,
+                    )
                     if idx not in cache or cache[idx][0] != tag:
                         cache[idx] = tag, calculate(p)
                     report = cache[idx][1]

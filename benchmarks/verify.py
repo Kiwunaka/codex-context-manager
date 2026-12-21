@@ -73,6 +73,31 @@ def verify():
         print(
             f"#{n}: {before:,} -> {after:,}, {fresh:,} fresh. Payback in calls: prefix {b['payback']}, cold {cold}, observed proxy {observed}, available {len(rows) - n + 1}"
         )
+    current = read("v11-development.csv")
+    assert [(r["variant"], r["run"]) for r in current] == [
+        ("off", "1"),
+        ("v11.1", "1"),
+        ("v11.2", "1"),
+        ("v11.2", "2"),
+        ("v11.1", "2"),
+    ]
+    baseline = Decimal(current[0]["credits"])
+    for variant in ("off", "v11.1", "v11.2"):
+        runs = [r for r in current if r["variant"] == variant]
+        for r in runs:
+            amount = credits(int(r["input"]), int(r["cached"]), int(r["output"]))
+            assert amount == Decimal(r["credits"]), (variant, r["run"], amount)
+            assert int(r["quality"]) == int(r["total"]) == 44
+        avg = sum(Decimal(r["credits"]) for r in runs) / len(runs)
+        sec = sum(Decimal(r["seconds"]) for r in runs) / len(runs)
+        hit = (
+            100
+            * sum(int(r["cached"]) for r in runs)
+            / sum(int(r["input"]) for r in runs)
+        )
+        print(
+            f"550k {variant} (n={len(runs)}): {avg:.2f} credits ({100 * (avg / baseline - 1):+.2f}%), {hit:.2f}% cached, {sec:.1f} s"
+        )
     tests = read("v10.csv")
     by_case = {(r["task"], r["variant"]): r for r in tests}
     assert len(by_case) == len(tests) == 9

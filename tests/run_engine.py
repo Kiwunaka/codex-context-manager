@@ -313,6 +313,7 @@ try:
         assert run(6) == ["150"]
         assert run(7) == ["150"]
         assert run(8) == ["150", "200"]
+        assert "plan --steps N" in json.dumps(requests[-1])
         ctl("plan")
         ctl("preview", "call_one", "call_two")
         ctl("hide", "call_one", "call_two")
@@ -324,6 +325,7 @@ try:
         if limit == 350000:
             assert run(13) == ["150", "200", "230", "200", "300"]
             assert run(14) == ["150", "200", "230", "200", "300", "330"]
+        assert "<ccm>Context estimate" in json.dumps(requests[-1])
         ctl("disable")
         run(15)
         assert "[CCM: output " not in json.dumps(requests[-1])
@@ -342,6 +344,10 @@ try:
         samples = {
             "preview": raw,
             "explicit": raw,
+            "handler": raw.replace("строка 143,", "    except ImportError:\n"),
+            "nested": raw + '{"exit_code":0,"inner":{"exit_code":-1}}\n',
+            "localized": raw + "Ошибка: тест не прошёл\n",
+            "raised": raw + "ImportError: package not found\n",
             "failed": raw + "Process exited with code 7\n",
             "error": raw + "warning: sync lost\n",
             "keep": raw + "Historical tool data only.",
@@ -389,7 +395,8 @@ try:
         if args.controller:
             assert "ccm-blocks.exe recall" in first["preview"]
         assert first["explicit"] == raw
-        for key in ("failed", "error", "keep", "web"):
+        assert "bytes omitted." in first["handler"]
+        for key in ("failed", "error", "keep", "web", "nested", "localized", "raised"):
             assert first[key].endswith(samples[key].split("Output:\n")[1])
         assert check(5) == first
         off = int(re.search("--offset ([0-9]+)", first["preview"])[1])
@@ -423,9 +430,13 @@ try:
         samples = {
             "phrase": raw,
             "symbol": raw.replace(
+                "строка 42,", "old_recalculateInvoiceTotal_v1"
+            ).replace(
                 "строка 143,", "fn recalculateInvoiceTotal(id)  -> VerifiedTokenV2,"
             ),
-            "search": raw.replace("строка 112,", "return queue_backoff_delay; // "),
+            "search": raw.replace("строка 38,", "queue_backoff_delay_old").replace(
+                "строка 112,", "return queue_backoff_delay; // "
+            ),
             "opt": raw,
             "diag": raw + "warning: sync lost\n",
             "plain": raw,
@@ -479,7 +490,7 @@ try:
         print("focused", [(k, "[CCM: selected lines." in v) for k, v in first.items()])
         assert "строка 125, queue status 902" in first["phrase"]
         assert "recalculateInvoiceTotal(id)  -> VerifiedTokenV2" in first["symbol"]
-        assert "queue_backoff_delay" in first["search"]
+        assert "return queue_backoff_delay;" in first["search"]
         for key in ("phrase", "symbol", "search"):
             assert (
                 "[CCM: selected lines." in first[key]

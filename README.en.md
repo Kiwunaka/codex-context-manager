@@ -18,15 +18,15 @@ In one persistent GPT-6.3 Astra Medium thread, a test driver presented 1,900 sho
 
 **99.683% of input tokens came from cache.** The run used an estimated 3,416.846 Standard credits. No matching 2,000-request baseline was run. The cache hit rate alone cannot establish savings.
 
-A separate 550k-token development exercise had the model explore a Python project and implement five changes. Each variant passed 44/44 checks.
+Astra explored a Python project and implemented five changes. Each run started with the same project and 550k tokens of historical source material.
 
-| Variant | Standard credits | Cost change | Time | Cached input | Native compactions |
-|---|---:|---:|---:|---:|---:|
-| Off | 160.79 | — | 310.9 s | 79.72% | 1 |
-| v9 | 90.48 | −43.73% | 297.8 s | 90.44% | 0 |
-| v10 | 101.17 | −37.08% | 333.3 s | 91.60% | 0 |
+| Mode | Runs | Mean Standard credits | Mean time | Cached input | Compactions | Checks |
+|---|---:|---:|---:|---:|---:|---:|
+| Off | 1 | 161.02 | 414.5 s | 79.24% | 1 | 44/44 |
+| CCM v11.1 | 2 | 91.77 | 250.3 s | 90.66% | 0 | 44/44 |
+| CCM v11.2 | 2 | 78.67 | 221.9 s | 92.43% | 0 | 44/44 |
 
-v10 had more requests and a larger total input than v9. On one short task it cost 7.87% more than the baseline. Each configuration ran once. Network retries, system prompts and agent decisions varied.
+**v11.2 used 51.14% fewer estimated credits than the single control and 14.27% fewer than v11.1 on average.** The two CCM versions ran in both orders. These runs shortened new observations without hiding older outputs. Results depend on the workload, tool choices and service latency. [All runs and limitations](benchmarks/README.md#v112) · [Earlier versions and short tasks](benchmarks/README.md#development)
 
 ## Verify the numbers or build from source
 

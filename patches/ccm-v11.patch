@@ -240,7 +240,7 @@
      }
      Ok(())
  }
-@@ -2240,6 +2252,855 @@
+@@ -2240,6 +2252,873 @@
          Self {
              history: state.clone_history(),
              native_realtime_origin: super::InputOrigin::for_tools(turn),
@@ -303,6 +303,17 @@
 +    literals: Vec<String>,
 +    symbols: Vec<String>,
 +}
++// Keep first-view selection and delayed recall consistent. Quoted phrases
++// may be fragments, but an identifier must match as a whole.
++fn ccm_match(text: &str, term: &str) -> Option<usize> {
++    let identifier = |c: char| c.is_alphanumeric() || matches!(c, '_' | '-');
++    let whole = term.chars().all(identifier);
++    text.match_indices(term).find_map(|(p, _)| {
++        (!whole || !(text[..p].ends_with(identifier)
++            || text[p + term.len()..].starts_with(identifier))).then_some(p)
++    })
++}
++
 +impl CcmQuery {
 +    fn parse(input: &[UserInput]) -> Self {
 +        let mut query = Self::default();
@@ -342,7 +353,7 @@
 +    }
 +
 +    fn exact(&self, text: &str) -> Option<usize> {
-+        self.literals.iter().filter_map(|s| text.find(s.as_str()).map(|p| (s.len(),p)))
++        self.literals.iter().filter_map(|s| ccm_match(text, s).map(|p| (s.len(),p)))
 +            .max_by_key(|&(size,_)| size).map(|(_,pos)| pos)
 +    }
 +
@@ -357,7 +368,7 @@
 +            let mut score = 0;
 +            let mut first = usize::MAX;
 +            for symbol in self.symbols.iter().chain(command.symbols.iter()) {
-+                if let Some(pos) = line.find(symbol.as_str()) {
++                if let Some(pos) = ccm_match(line, symbol) {
 +                    first = first.min(pos);
 +                    score += 12 + symbol.len().min(32);
 +                }
@@ -427,7 +438,6 @@
 +    let mut lazy_calls=HashMap::<&str,&str>::new();
 +    let mut allowed = HashSet::new();
 +    let mut hits = vec![Vec::<(String, String)>::new(); terms.len()];
-+    let identifier = |c: char| c.is_alphanumeric() || matches!(c, '_' | '-');
 +    for row in rows {
 +        if !row.contains("\"response_item\"") || !row.contains("\"call_id\"") { continue; }
 +        let call = row.contains("\"function_call\"") || row.contains("\"custom_tool_call\"");
@@ -462,12 +472,7 @@
 +        for (term, list) in terms.iter().zip(&mut hits) {
 +            if list.len() > 5 || !text.contains(term.as_str()) { continue; }
 +            for line in text.lines() {
-+                let Some((p, _)) = line.match_indices(term.as_str()).find(|(p, _)| {
-+                    // A quoted multi-word fragment can start halfway through a word.
-+                    // Single keys must never match a longer identifier.
-+                    !term.chars().all(identifier) || !(term.starts_with(identifier) && line[..*p].ends_with(identifier)
-+                        || term.ends_with(identifier) && line[p + term.len()..].starts_with(identifier))
-+                }) else { continue };
++                let Some(p) = ccm_match(line, term) else { continue };
 +                let begin = line.ceil_char_boundary(p.saturating_sub(88));
 +                let end = line.floor_char_boundary((p + term.len() + 170).min(line.len()));
 +                let piece = line[begin..end].trim();
@@ -664,21 +669,29 @@
 +        || body.contains("CCM_FULL") { return None; }
 +    // A successful Code Mode wrapper can contain failed or pending subprocesses.
 +    // Avoid treating source identifiers such as error_count as diagnostics.
-+    let lower=body.to_ascii_lowercase().replace(
++    let lower=body.to_lowercase().replace(
 +        "warning: truncated output (original token count:", "truncated output (original token count:");
 +    if ["traceback (most recent call last)", "panicked at", "permission denied", "access denied",
 +        "unhandled exception", "approval required", "script failed", "script running with",
 +        "process running with", "timed out", "требуется подтверждение", "ошибка:", "denied by",
-+        "test result: failed", "error:", "warning:", "[error]", "[warn]", "fatal:", "exception:"]
++        "test result: failed", "warning:", "[error]", "[warn]", "fatal:"]
 +        .iter().any(|needle| lower.contains(needle)) || lower.lines().any(|line| {
 +            let line=line.trim();
++            // A standalone Python handler is source code. Keep exception
++            // messages and tracebacks, including failures late in a wrapper.
++            if line.contains("error:") || line.contains("exception:") {
++                let handler = line.strip_prefix("except ").and_then(|v| v.strip_suffix(':'))
++                    .is_some_and(|name| !name.is_empty() && name.chars()
++                        .all(|c| c.is_alphanumeric() || matches!(c, '_' | '.')));
++                if !handler { return true; }
++            }
 +            ["failed ", "failure ", "error ", "error[", "warning ", "warn ", "fatal ", "panic ", "assertionerror", "exception "]
 +                .iter().any(|p| line.starts_with(p)) ||
 +            ["process exited with code ", "exit code: ", "exit code "].iter()
 +                .any(|p| line.strip_prefix(p).is_some_and(|v| v.trim()!="0")) ||
 +            ["\"exit_code\"", "\"exitcode\"", "\"returncode\""].iter().any(|p|
-+                line.split_once(p).and_then(|(_,v)|v.trim_start().strip_prefix(':'))
-+                    .is_some_and(|v| !v.trim_start().starts_with('0')))
++                line.match_indices(p).any(|(i,_)| line[i+p.len()..].trim_start().strip_prefix(':')
++                    .is_some_and(|v| !v.trim_start().starts_with('0'))))
 +        }) { return None; }
 +
 +    let head = text.floor_char_boundary(580);
@@ -711,8 +724,8 @@
 +        .filter(|(secs,_)| !secs.is_empty() && secs.len() <= 16 && secs.bytes().all(|c| c.is_ascii_digit() || c == b'.'));
 +    let compact_header = || header.map(|(secs,body)| format!("[done {secs}s]\n{body}"));
 +    if bytes < 2048 { return compact_header(); }
-+    let lower = text.to_ascii_lowercase();
-+    if ["error","exception","traceback","panic","fail","warning","denied","approval","confirm","password","secret","fatal","permission","timeout","assert","abort","[ccm:"]
++    let lower = text.to_lowercase();
++    if ["ошибка:", "требуется подтверждение", "error","exception","traceback","panic","fail","warning","denied","approval","confirm","password","secret","fatal","permission","timeout","assert","abort","[ccm:"]
 +        .iter().any(|needle| lower.contains(needle)) || lower.lines().any(|line| {
 +            let line = line.trim();
 +            ["process exited with code ", "exit code: ", "exit code "].iter()
@@ -1040,8 +1053,13 @@
 +    let input = usage.input_tokens;
 +    // A warm-cache observation must not itself ask for a tool round trip.
 +    let status = format!("Context estimate {used}, band {level}k reference, limit {limit}, cache {cached}/{input}.");
++    // A short final task with a warm prefix should not trigger a dedicated
++    // planning request. The urgent bands still request an explicit review.
++    let warm = input > 0 && cached * 10 >= input * 9;
 +    let notice = DeveloperInstructions::new(if level == 150 {
 +        format!("CCM: {status} Preserve the prefix. No action.")
++    } else if warm && level < 300 && used * 100 < limit * 85 {
++        format!("CCM: {status} Keep the warm prefix. If finishing soon, skip review. For long work, batch python -I -m codex_ccm.blocks plan --steps N with the next tool call (N = expected requests left).")
 +    } else {
 +        let action = if level == 200 {
 +            "Check payback once. If room remains and pruning will not pay back, continue immediately."
@@ -1096,7 +1114,7 @@
          }
      }
  }
-@@ -2352,6 +3213,13 @@
+@@ -2352,6 +3231,13 @@
              .into_iter()
              .map(ResponseItemEnvelope::into_item)
              .collect::<Vec<_>>();
@@ -1110,7 +1128,7 @@
          let SamplingInput {
              history,
              native_realtime_origin,
-@@ -2426,6 +3294,9 @@
+@@ -2426,6 +3312,9 @@
              client_session,
              &responses_metadata,
              prompt,
@@ -1120,7 +1138,7 @@
              &mut audio_recovery,
              pending_audio,
              input_item_count,
-@@ -3358,6 +4229,9 @@
+@@ -3358,6 +4247,9 @@
      client_session: &mut ModelClientSession,
      responses_metadata: &CodexResponsesMetadata,
      prompt: Prompt,
@@ -1130,7 +1148,7 @@
      audio_recovery: &mut crate::compact_audio::Recovery,
      mut pending_audio: Option<codex_history::AcceptedFileAudio>,
      input_item_count: usize,
-@@ -4052,6 +4926,49 @@
+@@ -4052,6 +4944,49 @@
                      &mut assistant_message_stream_parsers,
                  )
                  .await;

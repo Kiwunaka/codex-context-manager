@@ -7,9 +7,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from uuid import uuid4
 
-from codex_ccm.usage import calculate, describe_call
+from codex_ccm.planner import recent_masks
+
+from codex_ccm.usage import calculate, describe_call, recent
 
 
 class SessionTest(unittest.TestCase):
@@ -60,10 +63,14 @@ class SessionTest(unittest.TestCase):
 
     def test_retire_checks_cache_horizon_and_protects_recent_and_failed_reads(self):
         rows = []
-        for key in ("old", "failed", "x", "y", "z"):
+        for key in ("old", "failed", "late", "nested", "x", "y", "z"):
             output = (
                 "Exit code: 1\n" if key == "failed" else "Exit code: 0\n"
             ) + " data" * 4000
+            if key == "late":
+                output += "\nProcess exited with code -9"
+            if key == "nested":
+                output += '\n{"exit_code":0,"sub":{"exit_code":7}}'
             self.record(
                 "response_item",
                 type="function_call",
@@ -83,6 +90,12 @@ class SessionTest(unittest.TestCase):
         )
         for key in ("failed", "z"):
             self.assertNotEqual(self.control("retire", key).returncode, 0)
+        for key in ("late", "nested"):
+            self.assertIn("Keep approvals", self.control("hide", key).stderr)
+        self.assertIn(
+            "Keep the cache", self.control("hide", "old", "--steps", "47").stderr
+        )
+        self.assertIn("Keep cache", self.control("plan", "--steps", "47").stdout)
         dry = self.control("retire", "old", "--steps", "47", "--dry-run")
         self.assertEqual(dry.returncode, 0, dry.stderr)
         self.assertTrue(json.loads(dry.stdout)["defer"])
@@ -93,6 +106,32 @@ class SessionTest(unittest.TestCase):
         accepted = self.control("retire", "old", "--steps", "1500")
         self.assertEqual(accepted.returncode, 0, accepted.stderr)
         self.assertEqual(json.loads(self.state.read_bytes()), ["old"])
+
+    def test_last_masks_span_chunks_and_ignore_a_partial_write(self):
+        ledger = self.state.with_suffix(".usage.jsonl")
+        with ledger.open("wb") as stream:
+            for n in range(6):
+                row = {
+                    "hidden": [[str(n), 42]],
+                    "padding": "x" * (80000 if n == 4 else 20),
+                }
+                stream.write(json.dumps(row).encode() + b"\n")
+            stream.write(b'{"id":"\xd0')
+        self.assertEqual(recent_masks(ledger), [{"5"}, {"4"}, {"3"}, {"2"}])
+
+    def test_old_large_thread_is_listed_by_activity(self):
+        for i in range(81):
+            p = self.log.with_name(f"rollout-z{i}.jsonl")
+            p.write_text('{"payload":{}}\n')
+            os.utime(p, (1, 1))
+        self.record("session_meta")
+        with self.log.open("r+b") as f:
+            f.truncate(129 * 1024**2)
+        with (
+            patch("codex_ccm.usage.HOME", self.state.parents[1]),
+            patch.dict(os.environ, CODEX_THREAD_ID=""),
+        ):
+            self.assertEqual(recent()[0][1], self.log)
 
     def test_usage_deduplicates_requests_and_keeps_compaction_boundaries(self):
         self.record(
