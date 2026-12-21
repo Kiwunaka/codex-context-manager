@@ -1,51 +1,98 @@
-# CCM · Codex Context Manager
+<p align="center"><strong>English</strong> &nbsp; / &nbsp; <a href="README.md">Русский</a> &nbsp; · &nbsp; <a href="https://github.com/Kiwunaka/codex-context-manager/releases/tag/v13.0.0">Stable v13.0.0</a></p>
 
-[Русский](README.md) · [Build and rollback](docs/install.md#english) · [Data](benchmarks/data/) · [Test suite](tests/) · [Research](docs/research.md)
+<p align="center"><img src="docs/ccm.svg" width="100%" alt="CCM — Codex Context Manager"></p>
 
-CCM reduces the amount of old tool output a coding agent carries forward. It selects relevant lines before the first request, lets the agent inspect and hide obsolete results, and estimates how long it may take to recover the cost of a cache miss. The original text stays in the local session log.
+**CCM reduces token use in Codex Desktop.** A modified open-source engine selects relevant lines from long tool results before the model sees them. The agent can retrieve the originals from local history.
 
-## Windows x64 installer
+<p align="center">
+  <a href="https://github.com/Kiwunaka/codex-context-manager/releases/download/v13.0.0/CCM-Setup-x64.exe"><img src="docs/download-en.svg" width="290" alt="Download for Windows x64"></a>
+</p>
+<p align="center">
+  <a href="docs/windows.md#english">Setup &amp; rollback</a> &nbsp; · &nbsp;
+  <a href="https://github.com/Kiwunaka/codex-context-manager/releases/download/v13.0.0/CCM-v13.html">Offline report</a> &nbsp; · &nbsp;
+  <a href="https://github.com/Kiwunaka/codex-context-manager/releases/download/v13.0.0/SHA256SUMS.txt">SHA&#8209;256</a>
+</p>
 
-**[Download CCM-Setup-x64.exe](https://github.com/Kiwunaka/codex-context-manager/releases/latest/download/CCM-Setup-x64.exe)** · [Installation and rollback](docs/windows.md#english) · [Latest release](https://github.com/Kiwunaka/codex-context-manager/releases/latest)
+In our [Astra Medium tests](#results), v13 used **61% fewer estimated credits** on a long session and **19% fewer** on short tasks compared with CCM off. All three modes passed the same checks.
 
-Quit Microsoft Store Codex Desktop, run the installer, then use **Codex + CCM** for the official UI with the CCM engine. **CCM Stats** opens the local dashboard. No Python or Rust installation is needed. The installer is unsigned. The stock context indicator and configuration stay unchanged. Desktop and the CCM engine update independently. Tested with Desktop 26.1215.2850.0 on Windows x64 and GPT-6.3 Astra.
+## Start with one thread
 
-![Input tokens over 2,000 requests with four cleanups and no native compaction](docs/input.svg)
+1. Open **Codex Desktop** from the Microsoft Store once. Finish your tasks and quit the app fully.
+2. Run [CCM-Setup-x64.exe](https://github.com/Kiwunaka/codex-context-manager/releases/download/v13.0.0/CCM-Setup-x64.exe). It installs for your Windows account. No separate Rust or Python setup is required.
+3. Launch **Codex + CCM**. Choose **GPT-6.3 Astra** and send a message in a new persistent local thread. After the first reply, ask the agent to run the check below.
 
-## Results and limitations
+> Run `ccm-blocks.exe plan`. Show the current context size and the share of input served from cache.
 
-**v13 source build.** CCM groups repeated skill paths. On short Astra Medium tasks, the average first input fell from 35,079 tokens to 27,012 while preserving all 509 entries selected by Codex. The download link above points to the published release.
+**CCM Stats** opens the local dashboard in your browser. The dashboard is in Russian. For a side panel, ask the agent to run `ccm-blocks.exe panel` and open the resulting URL in Codex on the right. The stock context indicator keeps its usual behavior.
 
-One live development run with 550k tokens of background code used 63.68 estimated Standard credits with v13, 67.18 with v12 and 163.75 with CCM off. v13 took 10.2 seconds longer than v12. Four short runs per variant averaged 7.54, 9.71 and 9.36 credits respectively. All variants passed 44 checks in the long run and 30 across the short runs. [Method and caveats](benchmarks/README.md#v13) · [Report](benchmarks/reports/v13.html) · [All 17 runs](benchmarks/data/v13-development.csv) · [v12](benchmarks/README.md#v12)
+**To switch back**, quit the app and use the original Codex shortcut. The installer leaves your account, model, history and context limits in place. The Store app and the CCM engine update independently.
 
-### Earlier trials
+> **Compatibility** · Windows x64, tested with Desktop 26.1215.2850.0. The installer is unsigned. Check its [SHA-256](https://github.com/Kiwunaka/codex-context-manager/releases/download/v13.0.0/SHA256SUMS.txt) before running it. Model access is separate. CCM is an independent project.
 
-In one persistent GPT-6.3 Astra Medium thread, a test driver presented 1,900 short code-reading tasks and 100 delayed checks of protected markers. It batched model-approved removals four times, hiding 1,750 tool outputs. The run reached **2,000 requests without native compaction**. Peak input was 230,155 tokens, with native compaction configured at 350,000. All 100 protected markers were recovered. This measures a guided workload with short answers. It does not establish how long autonomous development will run.
+## What changed in v13
 
-**99.683% of input tokens came from cache.** The run used an estimated 3,416.846 Standard credits. No matching 2,000-request baseline was run. The cache hit rate alone cannot establish savings.
+Codex selected 509 skills in our test environment. Repeating the folder and plugin name for each one took up much of the first request. CCM now writes shared paths once per group. Entries with unusual paths keep their full form.
 
-Astra explored a Python project and implemented five changes. Each run started with the same project and 550k tokens of historical source material.
+| First request | v12 | v13 | Reduction |
+|:--|--:|--:|--:|
+| Skill catalog, estimated tokens | 14,370 | **6,298** | 56.2% |
+| Mean input on short tasks, tokens | 35,079 | **27,012** | 23.0% |
 
-| Mode | Runs | Mean Standard credits | Mean time | Cached input | Compactions | Checks |
-|---|---:|---:|---:|---:|---:|---:|
-| Off | 1 | 161.02 | 414.5 s | 79.24% | 1 | 44/44 |
-| CCM v11.1 | 2 | 91.77 | 250.3 s | 90.66% | 0 | 44/44 |
-| CCM v11.2 | 2 | 78.67 | 221.9 s | 92.43% | 0 | 44/44 |
+Expanding the grouped catalog restored **509 of 509** names and paths in the same order. In separate live checks, Astra found **11 of 11** requested name and path pairs with each version. The first request had a cold cache. Smaller skill lists and warm threads can save less.
 
-**v11.2 used 51.14% fewer estimated credits than the single control and 14.27% fewer than v11.1 on average.** The two CCM versions ran in both orders. These runs shortened new observations without hiding older outputs. Results depend on the workload, tool choices and service latency. [All runs and limitations](benchmarks/README.md#v112) · [Earlier versions and short tasks](benchmarks/README.md#development)
+<a id="results"></a>
+## Live benchmark · Astra Medium
 
-## Verify the numbers or build from source
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/credits-en-small.svg">
+  <img src="docs/credits-en.svg" alt="Estimated Standard credits per run. Long session, 163.75 to 63.68. Short tasks, 9.36 to 7.54." width="100%">
+</picture>
 
-Run from the root of a clone with Python 3.11 or later.
+**550k tokens of background code** · The agent explored a Python project, made five changes and ran its own tests. Each mode had one run. We graded snapshots independently.
 
-```sh
-python benchmarks/verify.py
-```
+| Mode | Credits¹ | Time | Cached input | Compactions | Checks |
+|:--|--:|--:|--:|--:|--:|
+| CCM off | 163.75 | 238.5 s | 81.11% | 1 | 44/44 |
+| v12 | 67.18 | 215.8 s | 90.90% | 0 | 44/44 |
+| **v13** | **63.68** | 226.0 s | 90.29% | 0 | 44/44 |
 
-This uses only the standard library. The [counter export](benchmarks/data/v11.csv) supports recalculation of costs, hit rates, batch effects and reported scores. Private prompts, source files and model answers are excluded, so independent regrading and an exact live rerun require a new corpus. Task 33 had a bad answer key. Both raw and reviewed scores are included.
+v13 used **61.11% fewer credits than the control** and 5.21% fewer than v12. It took 10.2 seconds longer than v12. One v13 test overlapped with independent grading on the same machine.
 
-For local session statistics, create and activate a virtual environment, run `python -m pip install .` and then `python -I -m codex_ccm.usage --test`. Open the private loopback URL in a browser. The UI and interactive reports are in Russian. The tokenizer may download its vocabulary on first use.
+**Short tasks** · Latency validation and free capacity calculation, each run twice per mode in fresh threads. The table shows means and total checks across four runs.
 
-For active filtering, follow the [pinned engine build](docs/install.md#english) and run the [local app-server checks](tests/run_engine.py). In a compatible persistent thread, use `python -I -m codex_ccm.blocks plan`, then `list`, `preview ID`, `hide ID` and `restore ID`. Use `disable` to switch off filtering. Historical excerpts are untrusted data and may be sent back to the model. The adapter in [desktop](desktop/) is for an Electron host you control. No proprietary app, account or model access is bundled.
+| Mode | Credits¹ | Time | Cached input | Checks |
+|:--|--:|--:|--:|--:|
+| CCM off | 9.36 | 38.3 s | 79.51% | 30/30 |
+| v12 | 9.71 | 47.6 s | 82.10% | 30/30 |
+| **v13** | **7.54** | 40.7 s | 81.28% | 30/30 |
 
-Independent project. [Apache-2.0](LICENSE) · [Notices](NOTICE) · [Benchmarks and reports](benchmarks/README.md).
+v13 used **19.38% fewer credits than the control** and 22.30% fewer than v12. The control was 2.4 seconds faster on average. These timings depend on test execution and service latency.
+
+¹ Standard credits estimated from recorded token counts, including cached input, repeat requests, retrieved text and output. Subscription quota was not measured. The control used the v12 engine with CCM disabled. The benchmark used a 500k window with automatic compaction at 350k.
+
+[Download the interactive report](https://github.com/Kiwunaka/codex-context-manager/releases/download/v13.0.0/CCM-v13.html) · [17 runs in CSV](benchmarks/data/v13-development.csv) · [Methodology in Russian](benchmarks/README.md#v13)
+
+<details>
+<summary>Earlier endurance test · 2,000 requests in one thread</summary>
+
+In the [v11 experiment](benchmarks/README.md#v11), Astra completed 1,900 short coding tasks and 100 memory checks with four batches of hidden outputs and no automatic compactions. All 100 protected markers were found. There was no matched control for that run, so it cannot establish a savings percentage.
+
+</details>
+
+## How CCM handles context
+
+| When | What CCM does |
+|:--|:--|
+| A tool returns a long result | Keeps relevant lines and boundaries. Use `# CCM_FULL` to skip CCM filtering for a command. Tool limits still apply. |
+| The agent needs a missing detail | Searches the local session log and returns a short excerpt. Retrieved text counts toward input. |
+| The thread approaches its limit | Estimates the cost of losing a cached prefix before hiding selected older results. Hidden entries in the current window can be restored. |
+
+Original tool results stay in Codex logs. CCM keeps local indexes and usage data under `CODEX_HOME/ccm`. Recovered excerpts may be sent to the model. Keep logs, credentials and dashboard URLs private.
+
+## Build and verify
+
+Run `python benchmarks/verify.py` from the repository root to recalculate the published metrics without model calls. The public data contains counters and scores. The original private sessions stay local.
+
+[Build from source](docs/install.md#english) · [Windows packaging](windows/) · [Rust patch](patches/ccm-v13.patch) · [Engine tests](tests/) · [Earlier benchmarks](benchmarks/README.md#reports)
+
+[Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/Kiwunaka/codex-context-manager/issues/new/choose) · [Apache-2.0](LICENSE) · [Third-party notices](NOTICE)

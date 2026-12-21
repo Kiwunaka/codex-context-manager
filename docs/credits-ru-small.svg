@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="450" height="432" viewBox="0 0 450 432">
+<title>Кредиты Standard за запуск</title>
+<style>
+text {font-family:"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;font-size:19px;fill:#173348}
+.title {font-weight:600;font-size:22px} .delta {font-weight:700;fill:#007760}
+.bg {fill:#f4f8fa}.rail {fill:#dfe9ed}.v13 {fill:#00856e}.v12 {fill:#6187b5}.off {fill:#8a9fad}
+@media(prefers-color-scheme:dark) {
+ .bg {fill:#11232e}.rail {fill:#233c47}text {fill:#edf6fb}.delta {fill:#79ead3}.v13 {fill:#48d2ad}
+}
+</style>
+<rect width="450" height="432" rx="18" class="bg"/>
+<path d="M30 198H420" stroke="#829aaa" stroke-opacity=".4"/>
+<g transform="translate(30 0)"><text y="45" class="title">550k · разработка</text><text x="390" y="45" class="title delta" text-anchor="end">−61,11%</text>
+<text y="85">Без CCM</text><rect class="rail" x="95" y="70" width="217" height="17" rx="4"/><rect class="off" x="95" y="70" width="217.00" height="17" rx="4"/><text x="390" y="85" text-anchor="end">163,75</text>
+<text y="129">v12</text><rect class="rail" x="95" y="114" width="217" height="17" rx="4"/><rect class="v12" x="95" y="114" width="89.03" height="17" rx="4"/><text x="390" y="129" text-anchor="end">67,18</text>
+<text y="173">v13</text><rect class="rail" x="95" y="158" width="217" height="17" rx="4"/><rect class="v13" x="95" y="158" width="84.39" height="17" rx="4"/><text x="390" y="173" text-anchor="end">63,68</text>
+</g>
+<g transform="translate(30 193)"><text y="45" class="title">Короткие задачи</text><text x="390" y="45" class="title delta" text-anchor="end">−19,38%</text>
+<text y="85">Без CCM</text><rect class="rail" x="95" y="70" width="217" height="17" rx="4"/><rect class="off" x="95" y="70" width="209.16" height="17" rx="4"/><text x="390" y="85" text-anchor="end">9,36</text>
+<text y="129">v12</text><rect class="rail" x="95" y="114" width="217" height="17" rx="4"/><rect class="v12" x="95" y="114" width="217.00" height="17" rx="4"/><text x="390" y="129" text-anchor="end">9,71</text>
+<text y="173">v13</text><rect class="rail" x="95" y="158" width="217" height="17" rx="4"/><rect class="v13" x="95" y="158" width="168.61" height="17" rx="4"/><text x="390" y="173" text-anchor="end">7,54</text>
+</g>
+<text x="225" y="409" text-anchor="middle" opacity=".8" style="font-size:17px">Кредиты Standard за запуск</text></svg>
