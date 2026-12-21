@@ -20,6 +20,57 @@ def credits(total, cached, output):
     return Decimal(200 * (total - cached) + 10 * cached + 1000 * output) / 1_000_000
 
 
+def verify_development(version, variants):
+    rows = read(f"{version}-development.csv")
+    if version == "v13":
+        assert {int(r["skill_count"]) for r in rows} == {509}
+        for r in rows:
+            expected_size = 6298 if r["variant"] == "v13" else 14370
+            assert int(r["skill_tokens"]) == expected_size
+            assert int(r["first_input"]) >= expected_size
+            assert credits(
+                *(int(r[k]) for k in ("input", "cached", "output"))
+            ) == Decimal(r["credits"])
+        probes = [r for r in rows if r["task"] == "catalog"]
+        assert sorted(r["variant"] for r in probes) == ["v12", "v13"]
+        for r in probes:
+            assert int(r["quality"]) == int(r["total"]) == 11
+        print(f"v13 all runs: {sum(Decimal(r['credits']) for r in rows):.5f} credits")
+    trial = [r for r in rows if r["task"] != "catalog"]
+    expected = {"long": 44, "short1": 10, "short2": 5}
+    assert len(trial) == 15
+    for task, count in expected.items():
+        for variant in variants:
+            runs = [r for r in trial if r["task"] == task and r["variant"] == variant]
+            assert sorted(r["run"] for r in runs) == (
+                ["1"] if task == "long" else ["1", "2"]
+            )
+            for r in runs:
+                i, c, o = (int(r[k]) for k in ("input", "cached", "output"))
+                assert i >= c >= 0 and credits(i, c, o) == Decimal(r["credits"])
+                assert int(r["quality"]) == int(r["total"]) == count
+                assert int(r["compactions"]) == int(task == "long" and variant == "off")
+    for group in ("long", "short"):
+        for variant in variants:
+            runs = [
+                r
+                for r in trial
+                if r["task"].startswith(group) and r["variant"] == variant
+            ]
+            avg = sum(Decimal(r["credits"]) for r in runs) / len(runs)
+            sec = sum(Decimal(r["seconds"]) for r in runs) / len(runs)
+            hit = (
+                100
+                * sum(int(r["cached"]) for r in runs)
+                / sum(int(r["input"]) for r in runs)
+            )
+            if variant == "off":
+                control = avg
+            print(
+                f"{version} {group} {variant} (n={len(runs)}): {avg:.3f} credits ({100 * (avg / control - 1):+.2f}%), {hit:.2f}% cached, {sec:.2f} s"
+            )
+
+
 def verify():
     if not __debug__:
         raise RuntimeError("Run without -O so validation stays enabled.")
@@ -98,40 +149,8 @@ def verify():
         print(
             f"550k {variant} (n={len(runs)}): {avg:.2f} credits ({100 * (avg / baseline - 1):+.2f}%), {hit:.2f}% cached, {sec:.1f} s"
         )
-    trial = read("v12-development.csv")
-    variants = ("off", "v11.2", "v12")
-    expected = {"long": 44, "short1": 10, "short2": 5}
-    assert len(trial) == 15
-    for task, count in expected.items():
-        for variant in variants:
-            runs = [r for r in trial if r["task"] == task and r["variant"] == variant]
-            assert sorted(r["run"] for r in runs) == (
-                ["1"] if task == "long" else ["1", "2"]
-            )
-            for r in runs:
-                i, c, o = (int(r[k]) for k in ("input", "cached", "output"))
-                assert i >= c >= 0 and credits(i, c, o) == Decimal(r["credits"])
-                assert int(r["quality"]) == int(r["total"]) == count
-                assert int(r["compactions"]) == int(task == "long" and variant == "off")
-    for group in ("long", "short"):
-        for variant in variants:
-            runs = [
-                r
-                for r in trial
-                if r["task"].startswith(group) and r["variant"] == variant
-            ]
-            avg = sum(Decimal(r["credits"]) for r in runs) / len(runs)
-            sec = sum(Decimal(r["seconds"]) for r in runs) / len(runs)
-            hit = (
-                100
-                * sum(int(r["cached"]) for r in runs)
-                / sum(int(r["input"]) for r in runs)
-            )
-            if variant == "off":
-                control = avg
-            print(
-                f"v12 {group} {variant} (n={len(runs)}): {avg:.3f} credits ({100 * (avg / control - 1):+.2f}%), {hit:.2f}% cached, {sec:.2f} s"
-            )
+    verify_development("v12", ("off", "v11.2", "v12"))
+    verify_development("v13", ("off", "v12", "v13"))
     tests = read("v10.csv")
     by_case = {(r["task"], r["variant"]): r for r in tests}
     assert len(by_case) == len(tests) == 9

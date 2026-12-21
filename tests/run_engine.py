@@ -18,7 +18,15 @@ parser.add_argument(
     type=Path,
     help="Packaged Windows controller to exercise instead of the local Python module",
 )
-cases = ["visibility", "limit250", "limit350", "excerpt", "focus", "retrieval"]
+cases = [
+    "visibility",
+    "limit250",
+    "limit350",
+    "excerpt",
+    "focus",
+    "retrieval",
+    "catalog",
+]
 parser.add_argument("--case", choices=cases)
 args = parser.parse_args()
 binary = args.binary.resolve(strict=True)
@@ -35,7 +43,7 @@ if not args.case:
         sp.run(
             [sys.executable, __file__, str(binary), "--case", case, *extra], check=True
         )
-    print("All six engine checks passed.")
+    print(f"All {len(cases)} engine checks passed.")
     sys.exit(0)
 os.chdir(Path(__file__).resolve().parents[1])
 limit = 250000 if args.case == "limit250" else 350000
@@ -103,6 +111,21 @@ base_url="http://127.0.0.1:{server.server_port}/v1"
 wire_api="responses"
 requires_openai_auth=false
 """)
+
+if args.case == "catalog":
+    for i in range(40):
+        key = f"probe-{i:02}"
+        directory = "unusual-folder" if i == 12 else key
+        path = home / "skills" / directory / "SKILL.md"
+        path.parent.mkdir(parents=True)
+        path.write_text(
+            f"---\nname: {key}\ndescription: Check entry {i}\n---\nTest {i}\n",
+            encoding="utf-8",
+        )
+    with (home / "config.toml").open("a") as cfg:
+        cfg.write(
+            "\n[features]\nomit_skill_descriptions=true\ncompress_skill_paths=false\n"
+        )
 
 p = sp.Popen(
     [str(binary), "-c", "features.code_mode_host=true", "app-server"],
@@ -174,7 +197,66 @@ try:
     def ctl(*args):
         sp.run([*controller, *args], check=True)
 
-    if args.case == "visibility":
+    if args.case == "catalog":
+
+        def inventory(n):
+            send("turn/start", n, threadId=tid, input=[dict(type="text", text="check")])
+            wait(n)
+            wait(None)
+            return [
+                part["text"]
+                for item in requests[-1]
+                if item.get("role") == "developer"
+                for part in item.get("content", [])
+                if "probe-00" in part.get("text", "")
+            ]
+
+        packed = inventory(3)[0]
+        assert "Grouped files:" in packed, packed[:600]
+        assert "unusual-folder/SKILL.md)" in packed
+        assert inventory(4) == [packed]
+        # Expand the displayed aliases, and compare with the native catalog
+        # on a separate thread with CCM disabled before the first turn.
+        send(
+            "thread/start",
+            5,
+            cwd=str(home),
+            ephemeral=False,
+            sandbox="read-only",
+            approvalPolicy="never",
+        )
+        tid = wait(5)["thread"]["id"]
+        os.environ["CODEX_THREAD_ID"] = tid
+        ctl("disable")
+        original = inventory(6)[0]
+
+        def expanded(body):
+            rows = []
+            for line in body.splitlines():
+                if line.startswith("Grouped files:"):
+                    continue
+                group = re.fullmatch(
+                    r"- \[(r\d+)(?: (app-[a-fA-F0-9]{32}:))?\] (.+)", line
+                )
+                if group:
+                    root, prefix, names = group.groups()
+                    for name in names.split(", "):
+                        rows.append(
+                            f"- {prefix or ''}{name}: (file: {root}/{name.split(':')[-1]}/SKILL.md)"
+                        )
+                else:
+                    rows.append(line)
+            return rows
+
+        assert "Grouped files:" not in original
+        assert expanded(packed) == original.splitlines()
+        assert len(packed) < len(original)
+        print(
+            "Skill names, order, aliases and exceptions restored",
+            len(original),
+            len(packed),
+        )
+    elif args.case == "visibility":
         items = []
         for key in ["one", "two"]:
             items.extend(

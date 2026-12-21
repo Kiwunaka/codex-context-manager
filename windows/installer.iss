@@ -1,5 +1,5 @@
 #define Build GetEnv("CCM_BUILD")
-#define Version "12.0.0"
+#define Version "13.0.0"
 [Setup]
 AppId=Kiwunaka.CodexCCM
 AppName=Codex Context Manager

@@ -14,7 +14,9 @@ Quit Microsoft Store Codex Desktop, run the installer, then use **Codex + CCM** 
 
 ## Results and limitations
 
-**v12 source build.** One live Astra Medium development run with 550k tokens of background code used 68.51 estimated Standard credits with v12, 75.79 with v11.2 and 161.01 with CCM off. Each passed all 44 checks. Four short runs per variant averaged 9.05, 8.18 and 9.48 credits respectively. Initial instruction sizes varied across runs. [Method and caveats](benchmarks/README.md#v12) · [All 15 runs](benchmarks/data/v12-development.csv)
+**v13 source build.** CCM groups repeated skill paths. On short Astra Medium tasks, the average first input fell from 35,079 tokens to 27,012 while preserving all 509 entries selected by Codex. The download link above points to the published release.
+
+One live development run with 550k tokens of background code used 63.68 estimated Standard credits with v13, 67.18 with v12 and 163.75 with CCM off. v13 took 10.2 seconds longer than v12. Four short runs per variant averaged 7.54, 9.71 and 9.36 credits respectively. All variants passed 44 checks in the long run and 30 across the short runs. [Method and caveats](benchmarks/README.md#v13) · [Report](benchmarks/reports/v13.html) · [All 17 runs](benchmarks/data/v13-development.csv) · [v12](benchmarks/README.md#v12)
 
 ### Earlier trials
 

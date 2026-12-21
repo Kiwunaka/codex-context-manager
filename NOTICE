@@ -1,7 +1,7 @@
 Codex Context Manager (CCM)
 Copyright 2026 Kiwunaka
 
-The patch in patches/ccm-v12.patch modifies the OpenAI Codex Rust
+The patch in patches/ccm-v13.patch modifies the OpenAI Codex Rust
 engine for tool output selection, recovery and local accounting.
 The original license and notices are reproduced in third_party/codex/.
 This is an independent project.

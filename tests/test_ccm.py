@@ -156,7 +156,7 @@ class SessionTest(unittest.TestCase):
             call_id="lookup",
         )
         self.usage("one", 125000, 122000, 10)
-        report = dict(version=12, rows=rows, input=125000, used=125000, cached=122000)
+        report = dict(version=13, rows=rows, input=125000, used=125000, cached=122000)
         self.index.write_text(json.dumps(report))
         plan = self.control("plan", "--steps", "120", "--all")
         self.assertEqual(plan.returncode, 0, plan.stderr)

@@ -98,7 +98,7 @@ def read_command(item, adaptive):
 
 
 def analyze(home, tid, report):
-    adaptive = report.get("version") == 12
+    adaptive = report.get("version") in (12, 13)
     recalled = set()
     reads = {}
     rows = report["rows"]
@@ -256,7 +256,7 @@ def analyze(home, tid, report):
                 if last is not None:
                     before[key] = last
     blocks = []
-    v5 = report.get("version") in (5, 6, 7, 8, 9, 10, 11, 12)
+    v5 = report.get("version") in (5, 6, 7, 8, 9, 10, 11, 12, 13)
     total = last if v5 and last is not None else report["input"]
     used = total if v5 and last is not None else report["used"]
     cached = last_cached if v5 and last is not None else report["cached"]
@@ -300,7 +300,7 @@ def analyze(home, tid, report):
                 duplicate=a.get("duplicate") in visible,
                 shortened=clipped,
                 retirable=bool(
-                    report.get("version") in (11, 12)
+                    report.get("version") in (11, 12, 13)
                     and key not in recalled
                     and a.get("finished_read")
                     and not a.get("protected")

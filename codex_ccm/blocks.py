@@ -252,7 +252,7 @@ report = json.loads(index.read_bytes())
 rows = report["rows"] if isinstance(report, dict) else report
 if not isinstance(report, dict):
     parser.error("Use a current CCM engine and wait for the next request.")
-if report.get("version") == 12 and args.command == "plan" and not args.all:
+if report.get("version") in (12, 13) and args.command == "plan" and not args.all:
     from codex_ccm.usage import threshold_for
 
     limit = threshold_for(root.parent) or 350000
@@ -295,7 +295,7 @@ if args.command in ("plan", "preview"):
     if (
         args.command == "plan"
         and not args.all
-        and report.get("version") in (10, 11, 12)
+        and report.get("version") in (10, 11, 12, 13)
     ):
         threshold = plan["threshold"] or 350000
         print(f"Context {used}/{threshold}, cached {cached}/{total}.", end=" ")
@@ -438,7 +438,9 @@ if args.command == "list":
         if not wanted.issubset(info):
             parser.error("Unknown output in this window.")
         ordered = [r for r in ordered if r[0] in wanted]
-    elif not args.all and report.get("version") in (10, 11, 12) and len(ordered) > 12:
+    elif (
+        not args.all and report.get("version") in (10, 11, 12, 13) and len(ordered) > 12
+    ):
         ordered.sort(
             key=lambda r: (
                 info[r[0]]["protected"] or info[r[0]]["recent"],
@@ -548,7 +550,7 @@ if (
     parser.error(
         "Selection changed since the last request. Wait for the next step and review list."
     )
-if report.get("version") in (5, 6, 7, 8, 9, 10, 11, 12):
+if report.get("version") in (5, 6, 7, 8, 9, 10, 11, 12, 13):
     # Pair token estimates with the actual byte lengths from this engine snapshot.
     sizes = {
         b["id"]: [b["size"], b["gain"]]
