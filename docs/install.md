@@ -1,5 +1,7 @@
 # Сборка из исходников, проверка и откат
 
+[Сборка для macOS на Apple Silicon](macos.md)
+
 **[Для Windows x64 есть готовый установщик](windows.md)**. Инструкция ниже нужна для ручной сборки или установки отдельной панели на Python.
 
 [Главная](../README.md) · [Команды CCM](design.md) · [English instructions](#english)
@@ -88,6 +90,8 @@ model_auto_compact_token_limit = 350000
 
 <a id="english"></a>
 ## English quick start
+
+[Build on macOS (Apple Silicon)](macos.md#english)
 
 From the repository root, activate a fresh Python 3.11+ virtual environment first. Run the following in a shell with Git, rustup and the native build dependencies of the pinned Codex revision. The example uses PowerShell on Windows.
 
