@@ -7,6 +7,8 @@ import sys
 from pathlib import Path
 from uuid import UUID
 
+from codex_ccm.macos import read_index, state_dir
+
 HOME = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
 
 
@@ -35,7 +37,7 @@ def main():
         "cancel",
     }:
         return {"error": "Неизвестная команда."}
-    root = HOME / "ccm"
+    root = state_dir(HOME, tid)
     state, index, off, ledger = [
         root / (tid + suffix) for suffix in (".json", ".index", ".off", ".usage.jsonl")
     ]
@@ -47,7 +49,7 @@ def main():
         if op == "preview":
             from codex_ccm.planner import analyze, forecast
 
-            plan = analyze(HOME, tid, json.loads(index.read_bytes()))
+            plan = analyze(HOME, tid, read_index(index))
             return {"forecast": forecast(plan, ids), "revision": revision}
         run = subprocess.run(
             [sys.executable, "-X", "utf8", "-I", "-m", "codex_ccm.blocks", op, *ids],
@@ -75,7 +77,7 @@ def main():
     )
     if data["enabled"] and index.exists():
         wanted = set(json.loads(state.read_bytes()))
-        plan = analyze(HOME, tid, json.loads(index.read_bytes()))
+        plan = analyze(HOME, tid, read_index(index))
         for b in plan["blocks"]:
             b["pending"] = b["hidden"] != (b["id"] in wanted)
         data.update(

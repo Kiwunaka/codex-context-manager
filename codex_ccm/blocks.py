@@ -9,6 +9,8 @@ import tempfile
 from pathlib import Path
 from uuid import UUID
 
+from codex_ccm.macos import read_index, state_dir
+
 sys.stdout.reconfigure(encoding="utf-8")
 parser = argparse.ArgumentParser(
     epilog="read FILE[@START-END] ... batches up to 8 UTF-8 files from the current workspace. retire ID ... [--steps N] [--dry-run] releases explicitly reviewed, completed plain file reads, including shortened reads. Keep unresolved evidence. Restore brings the original back."
@@ -107,7 +109,7 @@ if args.command == "read":
 if not os.environ.get("CODEX_THREAD_ID"):
     parser.error("Run from the target Codex thread.")
 tid = str(UUID(os.environ["CODEX_THREAD_ID"]))
-root = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "ccm"
+root = state_dir(Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")), tid)
 state = root / (tid + ".json")
 index = root / (tid + ".index")
 off = root / (tid + ".off")
@@ -248,7 +250,10 @@ if args.command in ("search", "recall"):
 
 if not state.exists() or not index.exists():
     parser.error("No live index. Enable in the CCM edition and wait one model step.")
-report = json.loads(index.read_bytes())
+try:
+    report = read_index(index)
+except (OSError, ValueError, KeyError) as error:
+    parser.error(f"Cannot read the CCM index: {error}")
 rows = report["rows"] if isinstance(report, dict) else report
 if not isinstance(report, dict):
     parser.error("Use a current CCM engine and wait for the next request.")
@@ -539,7 +544,7 @@ if (
     or not state.exists()
     or off.exists()
     or not index.exists()
-    or json.loads(index.read_bytes()) != report
+    or read_index(index) != report
     or set(json.loads(state.read_bytes())) != original
     or (
         args.command != "cancel"

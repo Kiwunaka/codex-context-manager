@@ -22,6 +22,7 @@ cases = [
     "visibility",
     "limit250",
     "limit350",
+    "limit500",
     "excerpt",
     "focus",
     "retrieval",
@@ -46,9 +47,14 @@ if not args.case:
     print(f"All {len(cases)} engine checks passed.")
     sys.exit(0)
 os.chdir(Path(__file__).resolve().parents[1])
-limit = 250000 if args.case == "limit250" else 350000
+sys.path.insert(0, str(Path.cwd()))
+from codex_ccm.macos import read_index, state_dir  # noqa: E402
+
+limit = {"limit250": 250000, "limit500": 500000}.get(args.case, 350000)
 counts = [149000, 151000, 155000, 201000, 211000, 231000, 115000, 201000]
-counts.extend([249000, 250001] if limit == 250000 else [305000, 331000, 349000, 350001])
+if limit >= 350000:
+    counts.extend([limit - 45000, limit - 19000])
+counts.extend([limit - 1000, limit + 1])
 counts.extend([45000] * 3)
 requests = []
 
@@ -101,7 +107,7 @@ home = Path(temp_home.name)
 os.environ["CODEX_HOME"] = str(home)
 for k in ["OPENAI_API_KEY", "CODEX_API_KEY", "CODEX_THREAD_ID", "OPENAI_BASE_URL"]:
     os.environ.pop(k, None)
-(home / "config.toml").write_text(f"""model_context_window=500000
+(home / "config.toml").write_text(f"""model_context_window={555556 if limit == 500000 else 500000}
 model_auto_compact_token_limit={limit}
 model_provider="fixture"
 model="gpt-6.3-astra"
@@ -380,8 +386,8 @@ try:
             return stages
 
         assert run(4) == []
-        idx = home / "ccm" / (tid + ".index")
-        assert len(json.loads(idx.read_bytes())["rows"]) == 6, (
+        idx = state_dir(home, tid) / (tid + ".index")
+        assert len(read_index(idx)["rows"]) == 6, (
             "The first request should be indexed without a reminder"
         )
         state = idx.with_suffix(".json")
@@ -404,7 +410,7 @@ try:
         assert run(10) == ["150", "200", "230"]
         assert run(11) == ["150", "200", "230"]
         assert run(12) == ["150", "200", "230", "200"]
-        if limit == 350000:
+        if limit >= 350000:
             assert run(13) == ["150", "200", "230", "200", "300"]
             assert run(14) == ["150", "200", "230", "200", "300", "330"]
         assert "<ccm>Context estimate" in json.dumps(requests[-1])
@@ -412,7 +418,7 @@ try:
         run(15)
         assert "[CCM: output " not in json.dumps(requests[-1])
         assert not idx.exists() and not state.exists()
-        prior = 12 if limit == 350000 else 10
+        prior = 12 if limit >= 350000 else 10
         assert len(requests) == prior
         run(16)
         assert len(requests) > prior + 1, "No auto compact"
@@ -477,6 +483,8 @@ try:
         assert first["preview"].startswith(body)
         if args.controller:
             assert "ccm-blocks.exe recall" in first["preview"]
+        elif state_dir(home, tid).name == "ccm-macos":
+            assert "~/.local/share/codex-ccm/bin/python -I -m codex_ccm.blocks recall" in first["preview"]
         assert first["explicit"] == raw
         assert "bytes omitted." in first["handler"]
         for key in ("failed", "error", "keep", "web", "nested", "localized", "raised"):
@@ -598,7 +606,12 @@ try:
         assert first["opt"] == samples["opt"]
         assert first["diag"].endswith(samples["diag"].split("Output:\n")[1])
         assert first == check(5)
-        assert set(json.loads((home / "ccm" / (tid + ".focus")).read_bytes())) == {
+        root = state_dir(home, tid)
+        if root.name == "ccm-macos":
+            focused = read_index(root / (tid + ".index"))["focused"]
+        else:
+            focused = json.loads((root / (tid + ".focus")).read_bytes())
+        assert set(focused) == {
             "phrase",
             "symbol",
             "search",
@@ -684,9 +697,9 @@ try:
         )
         assert saved == check(9, "Найди commonFunction и missingHandle")
         assert len(check(10, "Найди «редкий_индекс»")) == 2
-        (home / "ccm" / (tid + ".json")).write_text('["a"]')
+        (state_dir(home, tid) / (tid + ".json")).write_text('["a"]')
         assert len(check(7, "Найди hiddenInvoice")) == 2
-        (home / "ccm" / (tid + ".json")).write_text("[]")
+        (state_dir(home, tid) / (tid + ".json")).write_text("[]")
         sp.run([*controller, "disable"], check=True)
         assert len(check(8, "Найди hiddenInvoice")) == 2
         print("Stable prefix, exact Cyrillic match, dedup and opt-out OK")

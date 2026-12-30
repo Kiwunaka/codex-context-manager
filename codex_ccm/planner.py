@@ -6,6 +6,7 @@ import re
 from collections import deque
 from statistics import median
 
+from codex_ccm import macos
 from codex_ccm.usage import (
     content,
     describe_call,
@@ -104,10 +105,13 @@ def analyze(home, tid, report):
     rows = report["rows"]
     shortened = report.get("shortened", {})
     current = {r[0] for r in rows}
-    ledger = home / "ccm" / (tid + ".usage.jsonl")
-    last_masks = recent_masks(ledger)
+    root = macos.state_dir(home, tid)
+    ledger = root / (tid + ".usage.jsonl")
+    last_masks = (
+        macos.recent_masks(ledger) if root.name == "ccm-macos" else recent_masks(ledger)
+    )
     cooling = any(a != b for a, b in zip(last_masks, last_masks[1:]))
-    size_file = home / "ccm" / (tid + ".sizes")
+    size_file = root / (tid + ".sizes")
     known = json.loads(size_file.read_bytes()) if size_file.exists() else {}
     gains = {
         key: known[key][1]
@@ -187,7 +191,7 @@ def analyze(home, tid, report):
                         )
                         or adaptive
                         and re.fullmatch(
-                            r"(?:ccm-blocks\.exe|python -I -m codex_ccm\.blocks) read(?: [\w./:\\@-]+){1,8}",
+                            r"(?:ccm-blocks\.exe|(?:~/\.local/share/codex-ccm/bin/)?python -I -m codex_ccm\.blocks) read(?: [\w./:\\@-]+){1,8}",
                             cmd,
                         )
                     )

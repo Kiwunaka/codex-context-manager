@@ -9,6 +9,7 @@
 </p>
 <p align="center">
   <a href="docs/windows.md">Установка</a> &nbsp; · &nbsp;
+  <a href="docs/macos.md">macOS · Apple Silicon</a> &nbsp; · &nbsp;
   <a href="https://github.com/Kiwunaka/codex-context-manager/releases/download/v13.0.0/CCM-v13.html">Отчёт EN / RU</a> &nbsp; · &nbsp;
   <a href="https://github.com/Kiwunaka/codex-context-manager/releases/download/v13.0.0/SHA256SUMS.txt">SHA&#8209;256</a>
 </p>

@@ -12,6 +12,8 @@ from pathlib import Path
 
 import tiktoken
 
+from codex_ccm import macos
+
 BASE = Path(__file__).resolve().parent
 HOME = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
 ENC = tiktoken.get_encoding("o200k_base")
@@ -85,30 +87,37 @@ def threshold_for(home):
         )
 
 
-def calculate(path, home=None, *, include_limits=False):
-    if home is None:
-        home = path.parents[4]
-    tid = path.stem[-36:]
+def load_ledger(path):
+    if path.parent.name == "ccm-macos":
+        ledger = macos.Ledger(path)
+        return ledger, ledger.short_ids
     # Each ledger row repeats every hidden result. Share consecutive
     # identical masks and estimate each marker just once per report.
     ledger = {}
-    markers = {}
     previous_mask = None
     mask_ids = {}
-    last_mask = None
-    deductions = Counter()
-    for record in lines(home / "ccm" / (tid + ".usage.jsonl")):
+    for record in lines(path):
         mask = record.get("hidden", [])
         if mask != previous_mask:
             previous_mask = mask
             mask_ids = dict(mask)
         record["hidden"] = mask_ids
         ledger[record["id"]] = record
+    return ledger, {k for row in ledger.values() for k in row.get("shortened", {})}
+
+
+def calculate(path, home=None, *, include_limits=False):
+    if home is None:
+        home = path.parents[4]
+    tid = path.stem[-36:]
+    ledger, short_ids = load_ledger(macos.state_dir(home, tid) / (tid + ".usage.jsonl"))
+    markers = {}
+    last_mask = None
+    deductions = Counter()
     cats = Counter()
     calls = {}
     sizes = {}
     headers = {}
-    short_ids = {k for row in ledger.values() for k in row.get("shortened", {})}
     handling = set()
     rows = []
     seen = set()
@@ -569,7 +578,8 @@ def serve(items):
                     p = items[idx][1]
                 try:
                     stat = p.stat()
-                    ledger = HOME / "ccm" / (p.stem[-36:] + ".usage.jsonl")
+                    tid = p.stem[-36:]
+                    ledger = macos.state_dir(HOME, tid) / (tid + ".usage.jsonl")
                     tag = (
                         stat.st_size,
                         stat.st_mtime_ns,
